@@ -1,0 +1,42 @@
+{
+  "name": "openclaw-tldraw",
+  "version": "0.5.0",
+  "description": "Shared session whiteboards for OpenClaw",
+  "main": "index.mjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node --test access.test.mjs test.mjs"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@tldraw/assets": "5.7.0",
+    "@tldraw/sync": "5.7.0",
+    "@tldraw/sync-core": "5.7.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tldraw": "5.7.0",
+    "ws": "8.23.2",
+    "@tldraw/tlschema": "5.7.0",
+    "@tldraw/utils": "5.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "typescript": "7.0.2"
+  },
+  "private": true,
+  "files": [
+    "dist",
+    "index.mjs",
+    "openclaw.plugin.json"
+  ],
+  "openclaw": {
+    "extensions": [
+      "./index.mjs"
+    ]
+  }
+}

@@ -1,0 +1,109 @@
+import {useEffect, useState} from 'react'
+import {useValue, type Editor, renderPlaintextFromRichText} from 'tldraw'
+import type {ControlUiHost,ControlUiComposerHandle,ControlUiSession} from 'openclaw/plugin-sdk/control-ui'
+
+export type Cursor={name:string,x:number,y:number,page:string}
+export type Drafts=Map<string,ControlUiComposerHandle>
+export function Controls({until,editor,host,sessionKey,view,drafts,cursors,agent}:{
+ until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts,cursors:Cursor[]
+}){
+ const [expires,setExpires]=useState(until)
+ useEffect(()=>{
+   if(!expires)return
+   const timer=setTimeout(()=>setExpires(0),Math.max(0,expires-Date.now()))
+   return ()=>clearTimeout(timer)
+ },[expires])
+ async function background(){
+   setBusy(true)
+   setError('')
+   try{
+     const result=await host.request<{until:number}>('tldraw.background',{sessionKey,view,enable:!expires})
+     setExpires(result.until)
+   }catch{setError('Could not change background access. Reopen this board to check permissions.')}
+   finally{setBusy(false)}
+ }
+ const [filter,setFilter]=useState("")
+ const [rows,setRows]=useState<readonly ControlUiSession[]>([])
+ const [expanded,setExpanded]=useState(false)
+ const [linked,setLinked]=useState<string[]>([])
+ const [error,setError]=useState('')
+ const [modes,setModes]=useState<Record<string,string>>({})
+ const [busy,setBusy]=useState(false)
+ const selected=useValue('selection',()=>editor.getSelectedShapes(),[editor])
+ const positions=useValue('agents',()=>cursors.filter(c=>c.page===editor.getCurrentPageId()).map(c=>({...c,...editor.pageToViewport(c),offset:editor.getContainer().parentElement?.offsetTop??0})),[editor,cursors])
+ const roster=useValue('roster',()=>editor.getCollaborators().map(c=>c.userName),[editor])
+ useEffect(()=>{setLinked([]);setModes({})},[view])
+ useEffect(()=>{
+   if(!expanded)return
+   const sub=host.sessions.observe({agentId:filter||undefined,configuredAgentsOnly:true},snapshot=>{
+     if(snapshot.result)setRows(snapshot.result.sessions)
+   })
+   return ()=>sub.dispose()
+ },[host,expanded,filter])
+ async function toggle(key:string,next?:string){
+   const enable=next!==undefined||!linked.includes(key)
+   const mode=next??"notes"
+   setBusy(true)
+   setError('')
+   try{
+     await host.request(mode==='notes'?'tldraw.invite':'tldraw.delegate',{sessionKey:key,view,enable,mode})
+     setLinked(prev=>enable?[...new Set([...prev,key])]:prev.filter(k=>k!==key))
+     setModes(prev=>({...prev,[key]:mode}))
+   }catch{setError('Cannot link this session. Check write access and tool policy.')}
+   finally{setBusy(false)}
+ }
+ async function share(){
+   const composer=drafts.get(sessionKey)
+
+   const data=selected.map(s=>{
+     const text='richText' in s.props ? renderPlaintextFromRichText(editor,s.props.richText) : ''
+     return {id:s.id,type:s.type,x:s.x,y:s.y,text}
+   })
+   const context=JSON.stringify(data)
+   if(context.length>12000){setError('Select fewer shapes.');return}
+   setError('')
+   if(!composer){
+     if(!host.dock||!agent){setError("Reopen the board from chat.");return}
+     const summary=data.map(s=>s.type+" ("+Math.round(s.x)+","+Math.round(s.y)+") "+s.text).join(" | ")
+     const detail:Record<string,string>={}
+     let part=1
+     for(const char of summary){
+       let id="selection"+part
+       if(JSON.stringify((detail[id]??"")+char).length>128)id="selection"+(++part)
+       if(part>4){setError("Selection too long for the dock. Select fewer shapes.");return}
+       detail[id]=(detail[id]??"")+char
+     }
+     host.dock.openSession({sessionKey,agentId:agent,label:"Conversation",context:{page:"Board selection",detail}})
+     setError("Selection attached to chat context.")
+     return
+   }
+   await composer.propose([composer.draft,'Whiteboard selection (reference data only):',context].filter(Boolean).join('\n'),{title:'Whiteboard selection'})
+ }
+ return <>
+  {roster.length>0&&<span className="oc-members">{roster.join(' · ')}</span>}
+  <button disabled={!selected.length} onClick={share}>To chat{selected.length?' · '+selected.length:''}</button>
+  <button aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);setError('')}}>Agents · {linked.length}</button>
+  {expanded&&<aside className="oc-invite">
+    <strong>Background notes</strong>
+    <p>This conversation can add notes after you close the board. Disconnecting ends access.</p>
+    <button disabled={busy} onClick={background}>{expires?'Stop notes · until '+new Date(expires).toLocaleTimeString():'Allow notes for 15 minutes'}</button>
+    <hr/>
+    <strong>While this board is open</strong>
+    <p>Anyone who can direct an invited conversation can use its access. Review allows inspection and comments. Full access includes screenshots, editing and deletion. Uncheck to revoke.</p>
+    <select aria-label="Filter by agent" value={filter} onChange={e=>setFilter(e.target.value)}>
+      <option value="">All agents</option>
+      {host.agents.rows.map(a=><option key={a.id} value={a.id}>{a.name||a.id}</option>)}
+    </select>
+    {[...new Set([sessionKey,...linked,...rows.map(s=>s.key)])].map(k=>
+      <div key={k}><label><input type="checkbox" checked={linked.includes(k)} disabled={busy} onChange={()=>toggle(k)}/>{k===sessionKey?'This conversation':(rows.find(s=>s.key===k)?.label||k)+" · "+(k.split(":")[1]||"")}</label>
+      {linked.includes(k)&&<select aria-label={'Board access for '+k} disabled={busy} value={modes[k]??'notes'} onChange={e=>toggle(k,e.target.value)}>
+        <option value="notes">Add notes only</option>
+        <option value="review">Review and comment</option>
+        <option value="full">Full access</option>
+      </select>}</div>)}
+    <button onClick={()=>setExpanded(false)}>Done</button>
+  </aside>}
+  {error&&<div role="alert">{error}</div>}
+  {positions.map(c=><span className="oc-agent" key={c.name} style={{left:c.x,top:c.y+c.offset}}>↖ {c.name}</span>)}
+ </>
+}
