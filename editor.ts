@@ -14,7 +14,7 @@ function describe(editor:Editor,s:TLShape){
     thread:s.meta.thread,selected:editor.getSelectedShapeIds().includes(s.id)}
 }
 
-async function apply(editor:Editor,name:string,steps:Action[],delegatedBy:string){
+export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy:string){
   const refs=new Map<string,TLShapeId>()
   const items:unknown[]=[]
   let cursor, png

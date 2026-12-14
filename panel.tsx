@@ -1,6 +1,6 @@
 import {HostedBoard} from './hosted'
 import {execute} from './editor'
-import {Controls,type Drafts,type Cursor} from './controls'
+import {agentColor,Controls,type Drafts,type Cursor} from './controls'
 import {atom,createUserId,UserRecordType,type Editor,type TLUser} from 'tldraw'
 import { useState, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -35,6 +35,8 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
   const [until,setUntil]=useState(0)
   const [view,setView]=useState("")
   const [editor,setEditor]=useState<Editor>()
+  type Activity={name:string,job:string,state:string}
+  const [activity,setActivity]=useState<Activity[]>([])
   const [cursors,setCursors]=useState<Cursor[]>([])
   const [agent,setAgent]=useState<string>()
   const [licenseKey, setLicenseKey] = useState<string>()
@@ -60,6 +62,11 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
     }
   }, [sessionKey, host, onFailure])
   const store = useSync({ uri, users, onCustomMessageReceived(event){
+    if(event.kind==='activity'){
+      setActivity(prev=>[...prev.filter(item=>item.name!==event.name),event].slice(-6))
+      setTimeout(()=>setActivity(prev=>prev.filter(item=>item!==event)),['Reading','Editing'].includes(event.state)?30000:6000)
+      return
+    }
     if(event.kind==='edit'&&editor){
       void execute(host,editor,view,event.request).catch(()=>onFailure(true))
       return
@@ -83,7 +90,11 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
       <button onClick={e => document.fullscreenElement ? document.exitFullscreen() : e.currentTarget.parentElement?.parentElement?.requestFullscreen()}>Fullscreen</button>
     </header>
     {editor && online && !readOnly && <div className="oc-tools"><Controls key={view} {...{backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}}/></div>}
-    <div className="oc-canvas"><Tldraw onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
+    <div className="oc-canvas">
+      <div className="oc-presence" role="status">{activity.map(item=>
+        <span key={item.job}><b style={{background:agentColor(item.name)}}>{item.name.slice(0,2).toUpperCase()}</b>
+          {item.name} <small>{item.state}</small></span>)}</div>
+      <Tldraw onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
   </section>
 }
 

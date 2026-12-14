@@ -66,7 +66,7 @@ export default {
       view.grant.assertCurrent()
       const {key,room,conn,participant}=view
       const mode=params.mode??'notes'
-      if(!['notes','diagram'].includes(mode))return deny()
+      if(!['notes','diagram','browser'].includes(mode))return deny()
       const previous=background.get(key)
       if(previous && previous.conn!==conn)return deny()
       previous?.stop()

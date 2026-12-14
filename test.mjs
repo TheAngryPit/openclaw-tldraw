@@ -224,8 +224,28 @@ test('two Control UI clients share only the authorized session', async t => {
   const actions=[{op:'geo',as:'a',text:'Input',x:60,y:300},{op:'geo',as:'b',geo:'ellipse',text:'Result',x:430,y:300},{op:'arrow',from:'a',to:'b'}]
   await assert.rejects(background.execute('notes-only',{actions}))
   enable('same-key',false,'full')
-  enable('same-key',true,'diagram')
+  enable('same-key',true,process.env.BROWSER_EDIT?'browser':'diagram')
   await Promise.all([a.close(),b.close(),c.close()])
+  if(process.env.BROWSER_EDIT){
+    const find=async()=>JSON.parse((await background.execute('list',{actions:[{op:'inspect'}]})).content[0].text)[0]
+    const first=await find()
+    const shape=first.shapes.find(s=>s.type==='geo')
+    assert.ok(shape)
+    await background.execute('edit',{actions:[{op:'update',id:shape.id,text:'Background edit'}]})
+    assert.equal((await find()).shapes.find(s=>s.id===shape.id).text,'Background edit')
+    const update=()=>background.execute('concurrent',{actions:[{op:'move',id:shape.id,x:5,y:0}]})
+    const firstEdit=update()
+    await assert.rejects(update(),/Another agent/)
+    await firstEdit
+    const interrupted=update()
+    controller.abort()
+    await assert.rejects(interrupted)
+    await assert.rejects(find())
+    const reopened=await open('A')
+    await reopened.getByText('Background edit',{exact:true}).first().waitFor({state:'attached'})
+    await reopened.close()
+    return
+  }
   await assert.rejects(background.execute('edit',{actions:[{op:'inspect'}]}))
   await assert.rejects(background.execute('remove',{actions:[{op:'delete',id:one.id}]}))
   await assert.rejects(background.execute('invalid',{actions:[{...actions[0],text:'Must roll back'},{op:'arrow',from:'a',to:one.id}]}))

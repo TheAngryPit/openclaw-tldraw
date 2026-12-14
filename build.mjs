@@ -3,7 +3,7 @@ import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 const fonts = 'node_modules/@tldraw/assets/fonts'
-const result = await build({
+const options = {
   entryPoints: { index:'panel.tsx', resources:'assets.ts', fonts:'split-fonts' },
   outdir:'dist/control-ui', splitting:true, bundle:true, write:false,
   format:'esm', minify:true, jsx:'automatic', target:'es2022',
@@ -23,13 +23,15 @@ const result = await build({
       contents:await readFile(path),loader:'dataurl'
     }))
   }}],
-})
+}
+const result=await build(options)
+await build({...options,entryPoints:['worker.tsx'],outdir:'release',format:'iife',splitting:false,write:true})
 const files = result.outputFiles.filter(f=>!['resources.js','fonts.js'].includes(basename(f.path)))
 if(files.some(f=>f.contents.length>4194304)||files.reduce((n,f)=>n+f.contents.length,0)>8388608)
   throw Error('OpenClaw native module size exceeded')
 await mkdir('dist/control-ui',{recursive:true})
 for (const f of files) await writeFile(f.path,f.contents)
-await build({entryPoints:['index.mjs'],platform:'node',format:'cjs',external:['openclaw/plugin-sdk/*'],bundle:true,outfile:'dist/server.cjs'})
+await build({entryPoints:['index.mjs'],platform:'node',format:'cjs',define:{'import.meta.url':'undefined'},external:['openclaw/plugin-sdk/*'],bundle:true,outfile:'dist/server.cjs'})
 const pkg=JSON.parse(await readFile('package.json','utf8'))
 await mkdir('release/dist/control-ui',{recursive:true})
 for(const f of files) await writeFile('release/dist/control-ui/'+basename(f.path),f.contents)
@@ -37,6 +39,6 @@ await writeFile('release/server.cjs',await readFile('dist/server.cjs'))
 await writeFile('release/README.md',await readFile('README.md'))
 await writeFile('release/package.json', JSON.stringify({
   name:pkg.name,version:pkg.version,description:pkg.description,
-  main:'server.cjs',openclaw:{extensions:['./server.cjs']}
+  main:'server.cjs',dependencies:{playwright:pkg.devDependencies.playwright},openclaw:{extensions:['./server.cjs']}
 },null,2))
 await writeFile('release/openclaw.plugin.json',(await readFile('openclaw.plugin.json','utf8')))

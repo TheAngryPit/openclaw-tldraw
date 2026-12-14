@@ -11,7 +11,7 @@ mkdirSync('proof',{recursive:true})
 const port=31738
 const token=randomBytes(32).toString('hex')
 const cfg=join(dir,'openclaw.json')
-writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31739/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{defaults:{model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
+writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31739/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{defaults:{model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[process.env.TLDRAW_LAB_PACKAGE||join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
 const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
 const cli=join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
 const child=spawn(process.execPath,[cli,'gateway','run','--port',String(port),'--bind','loopback'],{env,windowsHide:true})
@@ -82,8 +82,9 @@ try {
  await a.getByText('Allow notes for 15 minutes').waitFor()
  if(process.argv.includes('--background')){
    await b.close()
-   await a.getByText('Allow diagrams for 15 minutes').click()
-   await a.getByText(/^Stop diagrams/).waitFor()
+   const worker=process.argv.includes('--worker')
+   await a.getByText(worker?'Allow browser editing for 15 minutes':'Allow diagrams for 15 minutes').click()
+   await a.getByText(worker?/^Stop browser editing/:/^Stop diagrams/).waitFor()
    await a.getByText('Done',{exact:true}).filter({visible:true}).first().click()
    const close=a.locator('[aria-label*="Close" i],[title*="Close" i]').filter({visible:true})
    const button=close.and(a.locator('[aria-label*="Whiteboard" i],[title*="Whiteboard" i]'))
@@ -91,6 +92,21 @@ try {
    else await a.mouse.click(1078,22)
    await a.locator('.tl-canvas').first().waitFor({state:'detached'})
    if(await a.locator('.tl-canvas').count())throw Error('Local editor still mounted')
+   if(worker){
+     const invoke=async actions=>{
+       const response=await fetch(origin+'/tools/invoke',{method:'POST',headers:{authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({tool:'whiteboard_draw',sessionKey:'agent:main:main',args:{actions}})})
+       const data=await response.json()
+       if(!data.ok)throw Error(data.error?.message||'Worker invocation failed')
+       return JSON.parse(data.result.content[0].text)
+     }
+     const [before]=await invoke([{op:'inspect'}])
+     const idea=before.shapes.find(s=>s.text==='Idea')
+     if(!idea)throw Error('Missing original shape')
+     await invoke([{op:'update',id:idea.id,text:'Revised idea',color:'blue'}])
+     const [after]=await invoke([{op:'inspect'}])
+     if(!after.shapes.some(s=>s.id===idea.id&&s.text==='Revised idea'))throw Error('Edit missing')
+     console.log('Existing shape edited and read back with local panels closed')
+   }
    setPlan({actions:[{op:'geo',x:440,y:110,text:'Draft',color:'blue',as:'a'},
      {op:'geo',x:440,y:365,text:'Publish',color:'green',geo:'ellipse',as:'b'},
      {op:'arrow',from:'a',to:'b',text:'Ready'}]})
@@ -107,6 +123,7 @@ try {
    if(!String(await result).includes('arrow'))throw Error('Agent did not create an arrow')
    if(await a.locator('.tl-canvas').count())throw Error('Local editor reappeared')
    await a.locator('[aria-label*=Whiteboard]').first().click()
+   if(worker)await a.getByText('Revised idea',{exact:true}).first().waitFor()
    await a.getByText('Publish',{exact:true}).first().waitFor()
    await a.getByRole('button',{name:'Fit board',exact:true}).click()
    await a.locator('.tl-shape[data-shape-type=arrow]').nth(1).waitFor({state:'attached'})
@@ -119,7 +136,7 @@ try {
          throw Error('Diagram outside canvas')
      })
    }
-   await a.screenshot({path:'proof/closed-board.png'})
+   await a.screenshot({path:worker?'proof/browser-edit.png':'proof/closed-board.png'})
    console.log('Background diagram rendered after reopening')
  }else{
  await a.getByLabel('This conversation',{exact:true}).filter({visible:true}).first().click()

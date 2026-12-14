@@ -69,3 +69,26 @@ test('delegation enforces method boundaries and revokes an outstanding claim',as
     assert.equal(call('claim',{request}),false)
   }
 })
+
+test('overlapping edits fail while unrelated records and inspectors remain available',async()=>{
+  const {coordinate}=await import('./coordinate.mjs')
+  const peers=[]
+  const room={getSessions:()=>[{sessionId:'viewer',isConnected:true}],sendCustomMessage:(_,msg)=>peers.push(msg)}
+  const pending=Promise.withResolvers()
+  const first=coordinate(room,'main',[{op:'move',ids:['a','b']}],()=>pending.promise)
+  await assert.rejects(coordinate(room,'scout',[{op:'update',id:'b'}],()=>assert.fail()),/Another agent/)
+  await coordinate(room,'scout',[{op:'update',id:'c'}],()=>true)
+  await coordinate(room,'scout',[{op:'inspect',ids:['b']}],()=>true)
+  pending.reject(Error('cancelled'))
+  await assert.rejects(first,/cancelled/)
+  await coordinate(room,'scout',[{op:'move',id:'b'}],()=>true)
+  assert.deepEqual(peers.filter(p=>p.name==='main').map(p=>p.state),['Editing','Stopped'])
+})
+
+test('browser edits fail before writing when a collaborator changed the document',async()=>{
+  const {commitChanges}=await import('./browser-worker.mjs')
+  const tx={getClock:()=>5,set:()=>assert.fail(),delete:()=>assert.fail()}
+  const room={storage:{transaction:fn=>fn(tx)}}
+  assert.throws(()=>commitChanges(room,{clock:4},{},['shape:x'],()=>{}),/Board changed/)
+  assert.throws(()=>commitChanges(room,{clock:5},{},['shape:x'],()=>{throw Error('expired')}),/expired/)
+})

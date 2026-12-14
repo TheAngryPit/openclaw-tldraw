@@ -2,7 +2,17 @@
 
 Unofficial community developer preview. No endorsement by OpenClaw or tldraw. Open an existing conversation, click **Whiteboard** beside the attachment button, then open the same conversation from another browser. Use the normal tldraw toolbar, pages, cursors, undo, export and fullscreen. The drawing stays alongside chat. Different session incarnations get different boards.
 
-## Access in 0.6.0
+## Browser editing and multiplayer in 0.8.0
+
+Install Chrome on the Gateway host if you want browser editing. The package pins Playwright 1.66.0. No user browser profile or external board credentials are needed. A Gateway without Chrome can still run the regular editor and the notes and diagram modes.
+
+Open **Agents → Allow browser editing for 15 minutes** to let this conversation inspect, capture, modify and delete shapes after the board closes. Anyone who can direct the invited conversation can use this permission. Keep the granting Gateway connection open. Select **Stop browser editing** to revoke. The temporary editor starts on page one each time. Use switchPage and the intended actions in one batch. Viewport, selection and camera changes do not persist across calls. An eligible live editor invitation takes precedence.
+
+Each browser batch launches a fresh sandboxed Chrome with an offline page and blocked network requests. It uses the local SDK and an in-memory copy of the document. No tldraw.com login is transferred. This is page-level isolation, not a host network firewall. No public debugging port is required. External assets may be missing. Changes are checked against the document clock and current permission before writing. After a conflict, inspect again before retrying.
+
+Activity badges show the invoking agent ID with generated initials. They describe tool calls and expire automatically. They are not verified profile photos. Concurrent agent batches targeting the same explicit shape ID are rejected while the first is in flight. Separate IDs can run concurrently in live editors. Groups, implicit relationships and human edits are not locked. Browser batches reject stale writes even on unrelated content changes. A delivered live-editor action may already have taken effect when revoked.
+
+## Notes and diagrams
 
 Editors can choose **Agents → Allow notes for 15 minutes** or **Allow diagrams for 15 minutes**. Only this conversation gets that separate permission. Notes allow plain sticky notes on page one. Diagrams also allow new geometric shapes and arrows between those new shapes in one atomic batch. Neither grant permits reading, editing or deleting existing records. Keep the granting Gateway connection open. Select **Stop notes** or **Stop diagrams** to end it early. A disconnect, permission revocation, timeout or Gateway restart ends the grant. Closing the editor still cancels interactive editing and cross-session invitations. Anyone who can direct this conversation can use the notes grant. No scheduler or model call starts when you enable it.
 
@@ -27,6 +37,9 @@ Use Node 26, Chrome and OpenClaw 2026.12.8 with native plugin UI enabled. In a f
     npm test
     node native-test.mjs
     node native-test.mjs --background
+    node native-test.mjs --background --worker
+    $env:BROWSER_EDIT='1'
+    try { node --test test.mjs } finally { Remove-Item Env:BROWSER_EDIT }
     node swarm-test.mjs
     node full-test.mjs
     npm pack ./release

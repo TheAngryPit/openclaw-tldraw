@@ -29,3 +29,8 @@
 .oc-login-tip{background:#edf5ff;color:#254565;padding:7px 14px;font-size:12px}
 
 .oc-invite select{display:block;width:100%;font:inherit;background:#f8fafc;color:#202936;border:1px solid #bec9d5;border-radius:6px;padding:6px 8px;margin:6px 0 12px}
+
+.oc-presence{position:absolute;top:56px;left:12px;z-index:290;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
+.oc-presence span{display:flex;align-items:center;gap:6px;max-width:230px;overflow:hidden;padding:4px 10px 4px 4px;background:#fff;color:#182538;border:1px solid #dfe3e6;border-radius:20px;box-shadow:0 2px 6px #13203812}
+.oc-presence b{border-radius:50%;font:600 10px/23px system-ui;width:23px;text-align:center;color:white}
+.oc-presence small{color:#516174}

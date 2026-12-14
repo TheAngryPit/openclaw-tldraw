@@ -1,1 +1,1 @@
-{"compilerOptions":{"module":"ESNext","moduleResolution":"bundler","jsx":"react-jsx","strict":true,"skipLibCheck":true,"noEmit":true,"types":["node"],"allowArbitraryExtensions":true},"include":["panel.tsx","css.d.ts"]}
+{"compilerOptions":{"module":"ESNext","moduleResolution":"bundler","jsx":"react-jsx","strict":true,"skipLibCheck":true,"noEmit":true,"types":["node"],"allowArbitraryExtensions":true},"include":["worker.tsx","panel.tsx","css.d.ts"]}

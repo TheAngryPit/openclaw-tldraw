@@ -2,6 +2,10 @@ import {useEffect, useState} from 'react'
 import {useValue, type Editor, renderPlaintextFromRichText} from 'tldraw'
 import type {ControlUiHost,ControlUiComposerHandle,ControlUiSession} from 'openclaw/plugin-sdk/control-ui'
 
+export function agentColor(name:string){
+ const hue=Array.from(name).reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)
+ return 'hsl('+hue+',56%,35%)'
+}
 export type Cursor={name:string,x:number,y:number,page:string}
 export type Drafts=Map<string,ControlUiComposerHandle>
 export function Controls({backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}:{
@@ -88,9 +92,11 @@ export function Controls({backgroundMode,until,editor,host,sessionKey,view,draft
   {expanded&&<aside className="oc-invite">
     <strong>After closing the board</strong>
     <p>Allow this conversation to add notes or also create shapes and arrows. Disconnecting ends access.</p>
-    {expires ? <button disabled={busy} onClick={()=>background(permission)}>Stop {permission==='diagram'?'diagrams':'notes'} · until {new Date(expires).toLocaleTimeString()}</button> : <>
+    {expires ? <button disabled={busy} onClick={()=>background(permission)}>Stop {permission==='browser'?'browser editing':permission==='diagram'?'diagrams':'notes'} · until {new Date(expires).toLocaleTimeString()}</button> : <>
       <button disabled={busy} onClick={()=>background()}>Allow notes for 15 minutes</button>
       <button disabled={busy} onClick={()=>background('diagram')}>Allow diagrams for 15 minutes</button>
+      <p>Browser editing can read, capture, change and delete existing shapes in a temporary Chrome session.</p>
+      <button disabled={busy} onClick={()=>background('browser')}>Allow browser editing for 15 minutes</button>
     </>}
     <hr/>
     <strong>While this board is open</strong>
@@ -109,6 +115,6 @@ export function Controls({backgroundMode,until,editor,host,sessionKey,view,draft
     <button onClick={()=>setExpanded(false)}>Done</button>
   </aside>}
   {error&&<div role="alert">{error}</div>}
-  {positions.map(c=><span className="oc-agent" key={c.name} style={{left:c.x,top:c.y+c.offset}}>↖ {c.name}</span>)}
+  {positions.map(c=><span className="oc-agent" key={c.name} style={{background:agentColor(c.name),left:c.x,top:c.y+c.offset}}>↖ {c.name}</span>)}
  </>
 }

@@ -1,3 +1,5 @@
+import {coordinate} from './coordinate.mjs'
+import {runWorker} from './browser-worker.mjs'
 import {appendDiagram} from './diagram.mjs'
 import {ToolAuthorizationError} from 'openclaw/plugin-sdk/channel-actions'
 import {actions,bridge,guidance,permits} from './bridge.mjs'
@@ -83,11 +85,16 @@ export function collaboration(api) {
         throw new ToolAuthorizationError('Link this conversation to exactly one board with active permission.')
       if(steps){
         const eligible=candidates.filter(v=>permits(v.invites.get(source).mode,steps))
+        const worker=candidates.find(v=>v.invites.get(source).mode==='browser')
+        if(!eligible.length && worker){
+          if(!Array.isArray(steps)||!steps.length||steps.length>50||JSON.stringify(steps).length>64000)throw Error('Invalid editor batch.')
+          return coordinate(worker.room,ctx.agentId,steps,()=>runWorker(worker,source,ctx,steps,signal))
+        }
         const diagram=candidates.find(v=>v.invites.get(source).mode==='diagram')
         if(!eligible.length && diagram && Array.isArray(steps) && steps.every(s=>['geo','arrow'].includes(s?.op)))
           return appendDiagram(diagram,source,ctx,steps,signal)
         if(!eligible.length)throw new ToolAuthorizationError('The board invitation does not allow these actions.')
-        return executeEditor(eligible[0],source,ctx,steps,signal)
+        return coordinate(eligible[0].room,ctx.agentId,steps,()=>executeEditor(eligible[0],source,ctx,steps,signal))
       }
       const writable=candidates.find(v=>v.invites.get(source).mode!=='review')
       if(!writable)throw new ToolAuthorizationError('Review access does not allow drawing.')
