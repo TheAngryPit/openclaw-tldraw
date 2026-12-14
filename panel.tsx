@@ -1,3 +1,4 @@
+import {Library} from './library'
 import {HostedBoard} from './hosted'
 import {execute} from './editor'
 import {agentColor,Controls,type Drafts,type Cursor} from './controls'
@@ -13,8 +14,9 @@ import './panel.css'
 
 const assets = getAssetUrlsByImport()
 
-type Props = {host: ControlUiHost, sessionKey:string, central?:boolean,drafts:Drafts}
+type Props = {initialBoard?:string,host: ControlUiHost, sessionKey:string, central?:boolean,drafts:Drafts}
 function Board(props:Props) {
+  const [boardId,choose]=useState(props.initialBoard||'main')
   const modeKey='oc-tldraw:hosted:'+props.sessionKey
   const [hosted,changeMode]=useState(()=>{
     try {return props.central && sessionStorage.getItem(modeKey)==='1'} catch {return false}
@@ -26,9 +28,10 @@ function Board(props:Props) {
   const [failed,setFailed]=useState(false)
   if(hosted)return <HostedBoard back={()=>setHosted(false)}/>
   if (failed) return <div role="alert">Check your access to this conversation and whether the Gateway supports viewers. <button onClick={()=>setFailed(false)}>Try again</button></div>
-  return <ConnectedBoard {...props} onFailure={setFailed} openHosted={()=>setHosted(true)}/>
+  return <ConnectedBoard key={boardId} boardId={boardId} choose={choose} {...props} onFailure={setFailed} openHosted={()=>setHosted(true)}/>
 }
-function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Props & {openHosted:()=>void,onFailure:(failed:boolean)=>void}) {
+function ConnectedBoard({boardId,choose,host,sessionKey,central,drafts,openHosted,onFailure}:Props & {choose:(id:string)=>void,boardId:string,openHosted:()=>void,onFailure:(failed:boolean)=>void}) {
+  const [title,setTitle]=useState('Main')
   const [users]=useState(()=>({currentUser:atom<TLUser|null>("participant",null)}))
   const [readOnly,setReadOnly]=useState(false)
   const [backgroundMode,setBackgroundMode]=useState<string>()
@@ -43,8 +46,9 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
 
   const uri = useCallback(async () => {
     try {
-      const request=(method:string)=>host.request<{readOnly:boolean,backgroundMode?:string,until:number,ticket:string,view:string,person:{id:string,name:string,color:string},agentId:string,licenseKey?:string}>(method,{sessionKey})
+      const request=(method:string)=>host.request<{title:string,readOnly:boolean,backgroundMode?:string,until:number,ticket:string,view:string,person:{id:string,name:string,color:string},agentId:string,licenseKey?:string}>(method,{sessionKey,boardId})
       const result=await request('tldraw.join').catch(()=>request('tldraw.watch'))
+      setTitle(result.title??'Main')
       setReadOnly(result.readOnly)
       setUntil(result.until)
       setBackgroundMode(result.backgroundMode)
@@ -60,7 +64,7 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
       onFailure(true)
       throw error
     }
-  }, [sessionKey, host, onFailure])
+  }, [sessionKey, host, onFailure,boardId])
   const store = useSync({ uri, users, onCustomMessageReceived(event){
     if(event.kind==='activity'){
       setActivity(prev=>[...prev.filter(item=>item.name!==event.name),event].slice(-6))
@@ -78,18 +82,19 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
   if (store.status === 'error') return <div role="alert">Cannot join this board. Check your session access and reopen the panel.</div>
   const online = store.status === 'synced-remote' && store.connectionStatus === 'online'
   return <section className="oc-board">
-    <header><strong>{readOnly?'View only':'Local board'}</strong>
+    <header><strong title={title}>{readOnly?'View only':boardId==='main'?'Local board':title}</strong>
       <span role="status" data-live={online}>{online ? 'Gateway live' : store.status === 'loading' ? 'Joining…' : 'Reconnecting…'}</span>
+      {online && <Library key={view} {...{host,sessionKey,view,boardId,readOnly,choose}}/>}
       {editor && online && <button onClick={()=>editor.zoomToFit()}>Fit board</button>}
       {central && <button onClick={openHosted}>tldraw.com</button>}
       {host.dock && agent && <button onClick={()=>{
         if(central) return host.sessions.open({sessionKey,agentId:agent})
         host.dock?.openSession({sessionKey,agentId:agent,label:"Conversation",context:{page:"Whiteboard"}})
-        host.navigation.openPage({id:"workspace",params:{board:sessionKey}})
+        host.navigation.openPage({id:"workspace",params:{board:sessionKey,boardId}})
       }}>{central?"Back to chat":"Board + chat"}</button>}
       <button onClick={e => document.fullscreenElement ? document.exitFullscreen() : e.currentTarget.parentElement?.parentElement?.requestFullscreen()}>Fullscreen</button>
     </header>
-    {editor && online && !readOnly && <div className="oc-tools"><Controls key={view} {...{backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}}/></div>}
+    {editor && online && !readOnly && <div className="oc-tools"><Controls key={view} {...{boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}}/></div>}
     <div className="oc-canvas">
       <div className="oc-presence" role="status">{activity.map(item=>
         <span key={item.job}><b style={{background:agentColor(item.name)}}>{item.name.slice(0,2).toUpperCase()}</b>
@@ -108,7 +113,8 @@ export default {
         const root=createRoot(container)
         function update(next: typeof context){
           const key=next.props.board
-          root.render(key ? <Board drafts={drafts} key={key} host={host} sessionKey={key} central/> : <p>Open a board from a conversation.</p>)
+          const initialBoard=next.props.boardId
+          root.render(key ? <Board drafts={drafts} initialBoard={initialBoard} key={JSON.stringify([key,initialBoard])} host={host} sessionKey={key} central/> : <p>Open a board from a conversation.</p>)
         }
         update(context)
         return {update,dispose:()=>root.unmount()}

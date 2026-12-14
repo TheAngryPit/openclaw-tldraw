@@ -2,6 +2,16 @@
 
 Unofficial community developer preview. No endorsement by OpenClaw or tldraw. Open an existing conversation, click **Whiteboard** beside the attachment button, then open the same conversation from another browser. Use the normal tldraw toolbar, pages, cursors, undo, export and fullscreen. The drawing stays alongside chat. Different session incarnations get different boards.
 
+## Session library in 0.9.0
+
+Open **Library** in the local board. Main retains the original SQLite file. Each new board belongs to the current session incarnation. Opening a board in another session by ID is rejected. Editors can create a blank board, a decision flow or a retrospective. The board list refreshes when opened. Choose **Fit board** to frame the result.
+
+**Save version** stores the last synchronized server snapshot. Wait for collaborators to see recent edits before saving. **Restore copy** creates an independent board from that snapshot. **Duplicate current** copies the current live board. Neither action replaces the source. Versions are manual. Back up the entire tldraw directory, including library.sqlite and SQLite sidecars, using a consistent backup. Copies and versions consume disk space. There is no automatic pruning.
+
+Read-only users can browse names and version dates with the compatible viewer SDK. All boards in one conversation share session visibility. Changing boards releases this panel's live invitations. Explicit background permissions can outlive a panel. Stop them on the original board before authorizing a different board for the same conversation. Multiple candidate boards are rejected.
+
+**Board + chat** carries the selected board into the workspace. **To chat** adds the board identifier and title to the selected shape context. Content is reference data and never grants board access. Hosted files remain separate.
+
 ## Browser editing and multiplayer in 0.8.0
 
 Install Chrome on the Gateway host if you want browser editing. The package pins Playwright 1.66.0. No user browser profile or external board credentials are needed. A Gateway without Chrome can still run the regular editor and the notes and diagram modes.
@@ -36,6 +46,7 @@ Use Node 26, Chrome and OpenClaw 2026.12.8 with native plugin UI enabled. In a f
     New-Item -ItemType Junction -Path node_modules/openclaw -Target (Join-Path $env:APPDATA 'npm/node_modules/openclaw')
     npm test
     node native-test.mjs
+    node native-test.mjs --library
     node native-test.mjs --background
     node native-test.mjs --background --worker
     $env:BROWSER_EDIT='1'
@@ -133,6 +144,7 @@ Use an isolated Core checkout at 6fe37624d6690e019efa84e47e41dd25a1deb043 with i
 
     node viewer-handshake.mjs
     $env:TLDRAW_PACKAGE = (Resolve-Path release).Path
+    $env:TLDRAW_INSTALLED = (Resolve-Path (Read-Host 'Extracted package directory after npm install --ignore-scripts')).Path
     $core = Read-Host "Isolated Core checkout"
     $target = Join-Path $core "src/gateway/server.tldraw-viewer.test.ts"
     if (Test-Path $target) { throw "Choose a clean checkout" }
@@ -142,4 +154,4 @@ Use an isolated Core checkout at 6fe37624d6690e019efa84e47e41dd25a1deb043 with i
       pnpm exec vitest run --config test/vitest/vitest.gateway-server.config.ts src/gateway/server.tldraw-viewer.test.ts
     } finally { Pop-Location }
 
-The test file is local to the lab. Keep it out of the Core PR. It checks a denied nonmember, session invite, read-only sync handshake, editor refusal and loss of access after each of two independent changes (invite removal and committed role restriction).
+The test file is local to the lab. Keep it out of the Core PR. It checks a denied nonmember, session invite, read-only sync handshake, library browsing, rejected board creation on both routes, editor refusal and loss of access after each of two independent changes (invite removal and committed role restriction).

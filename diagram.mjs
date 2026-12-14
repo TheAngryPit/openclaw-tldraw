@@ -9,7 +9,17 @@ function check(condition){
 export function appendDiagram(view,source,ctx,steps,signal){
   check(Array.isArray(steps)&&steps.length>0&&steps.length<=50)
   const {room,participant,grant}=view
-  const items=room.storage.transaction(tx=>{
+  const items=drawBatch(room,steps,{agent:ctx.agentId,delegatedBy:participant},()=>{
+    signal?.throwIfAborted()
+    ctx.assertInvocationCurrent()
+    grant.assertCurrent()
+    view.invites.get(source).assertCurrent()
+  })
+  return {content:[{type:'text',text:JSON.stringify(items)}],details:{items}}
+}
+
+export function drawBatch(room,steps,meta,authorize){
+  return room.storage.transaction(tx=>{
     const all=Array.from(tx.entries(),entry=>entry[1])
     const page=all.filter(r=>r.typeName==='page').sort((a,b)=>a.index<b.index?-1:1)[0]
     if(!page)throw Error('No board page.')
@@ -40,15 +50,11 @@ export function appendDiagram(view,source,ctx,steps,signal){
       }
       index=getIndexAbove(index)
       records.push(types.shape.validate({id,typeName:'shape',type:op,parentId:page.id,index,x,y,rotation:0,
-        isLocked:false,opacity:1,props,meta:{agent:ctx.agentId,delegatedBy:participant}}))
+        isLocked:false,opacity:1,props,meta}))
       return {op,id,as}
     })
-    signal?.throwIfAborted()
-    ctx.assertInvocationCurrent()
-    grant.assertCurrent()
-    view.invites.get(source).assertCurrent()
+    authorize()
     for(const record of records)tx.set(record.id,record)
     return result
   }).result
-  return {content:[{type:'text',text:JSON.stringify(items)}],details:{items}}
 }

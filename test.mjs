@@ -29,12 +29,12 @@ test('two Control UI clients share only the authorized session', async t => {
     registerHttpRoute(r) { route = r },
   })
   service.start({ stateDir })
-  function issue(sessionId,watch=false) {
+  function issue(sessionId,watch=false,boardId='main') {
     const controller = new AbortController()
     grants.push(controller)
     let reply
     const endpoint=watch?handlers.get('tldraw.watch'):method
-    endpoint({client:{connId:String(grants.length),authenticatedUserProfile:{profileId:String(grants.length),displayName:'Participant '+grants.length}},sessionAccessAuthority: {
+    endpoint({params:{boardId},client:{connId:String(grants.length),authenticatedUserProfile:{profileId:String(grants.length),displayName:'Participant '+grants.length}},sessionAccessAuthority: {
       target: { agentId:'example', sessionKey:'same-key', sessionId },
       assertCurrent() {},
       retain: () => ({signal:controller.signal, assertCurrent(){controller.signal.throwIfAborted()}, release(){controller.released = true; controller.done?.()}}),
@@ -210,6 +210,28 @@ test('two Control UI clients share only the authorized session', async t => {
   await draw(a,230,260,'r')
   await viewer.locator('.tl-shape').nth(beforeWatch).waitFor()
   assert.equal(await a.locator('.tl-shape').count(),beforeWatch+1)
+  function rpc(view,connId,method,sessionId,params){
+    let result
+    handlers.get(method)({client:{connId},sessionAccessAuthority:{
+      target:{agentId:'example',sessionKey:'same-key',sessionId},assertCurrent(){}
+    },params:{view,...params},respond(ok,data){result=ok?data:false}})
+    return result
+  }
+  const guest=(method,params)=>rpc(viewerId,String(grants.length),method,'A',params)
+  const owner=params=>rpc(board,'2','tldraw.library','A',params)
+  assert.equal(guest('tldraw.library',{action:'new',template:'blank',name:'Forbidden'}),false)
+  assert.equal(guest('tldraw.browse',{action:'duplicate',name:'Forbidden'}),false)
+  assert.equal(rpc(board,'2','tldraw.library','B',{action:'list'}),false)
+  assert.equal(rpc(board,'3','tldraw.library','A',{action:'list'}),false)
+  const retro=owner({action:'new',name:'Retro',template:'retro'})
+  assert.ok(retro.id)
+  assert.ok(guest('tldraw.browse',{action:'list'}).boards.some(b=>b.id===retro.id))
+  for(const boardId of [retro.id,'../library','other']){
+    method({params:{boardId},sessionAccessAuthority:{target:{agentId:'example',sessionKey:'same-key',sessionId:'B'},assertCurrent(){}},respond(ok){assert.equal(ok,false)}})
+  }
+  const saved=owner({action:'save',name:'Checkpoint'})
+  assert.equal(saved.versions[0].name,'Checkpoint')
+  assert.equal(owner({action:'restore',version:'not-a-version',name:'Clone'}),false)
   await viewer.screenshot({path:'proof/viewer.png'})
   await viewer.close()
   const controller=new AbortController()
@@ -258,6 +280,7 @@ test('two Control UI clients share only the authorized session', async t => {
   await assert.rejects(background.execute('revoked',{text:'Denied'}))
   service.stop()
   service.start({stateDir})
+  assert.ok(issue('A',false,retro.id).ticket)
   const restored = await open('A')
   await restored.locator('.tl-shape').nth(1).waitFor({timeout:5000})
   await restored.getByText('example · After closing',{exact:true}).first().waitFor({state:'attached',timeout:5000})

@@ -1,3 +1,4 @@
+import {library} from './library.mjs'
 import { collaboration } from './agents.mjs'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -14,7 +15,7 @@ export default {
     const rooms = new Map()
     const tickets = new Map()
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024, perMessageDeflate: false })
-    let directory
+    let directory,catalog
 
     function closeRoom(key) {
       const current = rooms.get(key)
@@ -46,9 +47,11 @@ export default {
 
     api.registerService({
       id: 'tldraw',
-      start(ctx) { directory = join(ctx.stateDir, 'tldraw') },
+      start(ctx) { directory = join(ctx.stateDir, 'tldraw');catalog=library(directory,getRoom,closeRoom) },
       stop() {
         directory = undefined
+        catalog?.close()
+        catalog=undefined
         for(const lease of background.values()) lease.stop()
         for(const view of views.keys()) detach(view)
         for (const ticket of tickets.values()) ticket.cancel()
@@ -57,11 +60,30 @@ export default {
       },
     })
 
+    function manage(write){
+      return ({params,client,sessionAccessAuthority:access,respond})=>{
+        const view=views.get(params.view)
+        const deny=()=>respond(false,undefined,{code:'FORBIDDEN',message:'Check board access and reopen the library.'})
+        if(!catalog||!view||!client?.connId||view.conn!==client.connId||!access||access.sandboxRequired||
+           boardKey(access.target)!==view.scope||(write&&view.readOnly))return deny()
+        access.assertCurrent()
+        view.grant.assertCurrent()
+        if(params.action==='list')return respond(true,catalog.list(view.scope,view.board))
+        if(!write)return deny()
+        let result
+        try{result=catalog.change(view,params)}
+        catch{return respond(false,undefined,{code:'UNAVAILABLE',message:'Could not save this board. Check its title and version.'})}
+        respond(true,result)
+      }
+    }
+    api.registerGatewayMethod('tldraw.library',manage(true),{scope:'operator.write',sessionAccess:{mode:'write',allowOwnSessionScope:true}})
+    if(api.pluginConfig?.viewerAccess)api.registerGatewayMethod('tldraw.browse',manage(false),{scope:'operator.sessions.read',sessionAccess:{mode:'read'}})
+
     api.registerGatewayMethod('tldraw.background', ({params,client,sessionAccessAuthority:access,respond})=>{
       const view=views.get(params.view)
       const deny=()=>respond(false,undefined,{code:'FORBIDDEN',message:'Open your own writable board first.'})
       if(!view || view.readOnly || !client?.connId || client.connId!==view.conn || !access || access.sandboxRequired ||
-        boardKey(access.target)!==view.key || typeof params.enable!=='boolean')return deny()
+        boardKey(access.target)!==view.scope || typeof params.enable!=='boolean')return deny()
       access.assertCurrent()
       view.grant.assertCurrent()
       const {key,room,conn,participant}=view
@@ -95,13 +117,17 @@ export default {
     function boardKey({agentId,sessionKey,sessionId}){
       return createHash('sha256').update(JSON.stringify([agentId,sessionKey,sessionId])).digest('hex')
     }
-    const joinBoard=readOnly=> ({ sessionAccessAuthority: access, respond, client }) => {
+    const joinBoard=readOnly=> ({ params,sessionAccessAuthority: access, respond, client }) => {
       if (!directory || !access || access.sandboxRequired) {
         return respond(false, undefined, { code: 'UNAVAILABLE', message: 'Whiteboard unavailable for this session.' })
       }
       access.assertCurrent()
       const {agentId}=access.target
-      const key=boardKey(access.target)
+      const scope=boardKey(access.target)
+      const board=params?.boardId??'main'
+      const info=catalog.find(scope,board)
+      if(!info)return respond(false,undefined,{code:'FORBIDDEN',message:'Board not available in this session.'})
+      const key=catalog.key(scope,board)
       const grant = access.retain()
       const ticket = randomBytes(32).toString('hex')
       const cancel = () => {
@@ -117,11 +143,11 @@ export default {
         : client?.usesSharedGatewayAuth ? ['shared',view] : ['connection',view]
       const id=createHash("sha256").update(JSON.stringify([key,identity])).digest("hex").slice(0,20)
       const person={id,name:profile?.displayName || (identity[0]==="shared" ? "Shared owner" : (identity[0]==="connection" ? "Guest " : "Member ")+id.slice(0,4)),color:"#"+id.slice(0,6)}
-      tickets.set(ticket, { key, readOnly, grant, cancel, view, participant:id, conn:client?.connId })
+      tickets.set(ticket, { scope,board,key, readOnly, grant, cancel, view, participant:id, conn:client?.connId })
       grant.signal.addEventListener('abort', cancel, { once: true })
       const lease=background.get(key)
       const until=!readOnly && lease && lease.conn===client?.connId ? lease.until : 0
-      respond(true, { readOnly,until,backgroundMode:until?lease.mode:undefined,ticket, agentId, view, person, licenseKey: api.pluginConfig?.licenseKey })
+      respond(true, { title:info.name,readOnly,until,backgroundMode:until?lease.mode:undefined,ticket, agentId, view, person, licenseKey: api.pluginConfig?.licenseKey })
     }
     if(api.pluginConfig?.viewerAccess) {
       api.registerGatewayMethod('tldraw.watch',joinBoard(true),{scope:'operator.sessions.read',sessionAccess:{mode:'read'}})
@@ -160,7 +186,7 @@ export default {
             client.on('error', () => client.terminate())
             const room=getRoom(key)
             const socketId=randomUUID()
-            views.set(view,{key,readOnly:entry.readOnly,room,grant,conn,socketId,participant:entry.participant,invites:new Map()})
+            views.set(view,{scope:entry.scope,board:entry.board,key,readOnly:entry.readOnly,room,grant,conn,socketId,participant:entry.participant,invites:new Map()})
             room.handleSocketConnect({ sessionId: socketId, socket: client, isReadonly:entry.readOnly, objectAccess:entry.readOnly?'read':'write' })
           })
         } catch { revoke() }

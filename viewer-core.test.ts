@@ -1,4 +1,4 @@
-import {readFile} from "node:fs/promises";
+import {cp,readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {connect} from 'node:tls';
 import {X509Certificate} from 'node:crypto';
@@ -10,9 +10,12 @@ import {withInvitedGuestGateway} from "./guest-session-access.test-support.js";
 
 it("removes the real tldraw sync socket on invitation and role loss",async ({signal})=>{
  await withInvitedGuestGateway(signal,async ({sender,invited,carol,gateway})=>{
+  await gateway.server.startupSettled;
+  const registry=(await import('../plugins/runtime.js')).getActivePluginRegistry();
+  expect(registry?.plugins.find(p=>p.id==='tldraw')?.status).toBe('loaded')
   const {key:sessionKey}=await sender.request<{key:string}>("sessions.create",{agentId:"main",label:"Drawing",visibility:"shared"},{signal});
   const member={agentId:"main",sessionKey,identityId:carol.id};
-  const watch=()=>invited.request<{ticket:string,readOnly:boolean}>("tldraw.watch",{sessionKey},{signal});
+  const watch=()=>invited.request<{ticket:string,readOnly:boolean,view:string}>("tldraw.watch",{sessionKey},{signal});
   await expect(watch()).rejects.toThrow();
   for(const reason of ["invite","role"]){
    await sender.request("session.members.add",member,{signal});
@@ -36,6 +39,12 @@ it("removes the real tldraw sync socket on invitation and role loss",async ({sig
     const initial=JSON.parse(data.toString())
     expect(initial).toMatchObject({type:'connect',isReadonly:true,connectRequestId:'guest'})
     expect(Object.keys(initial.diff).length).toBeGreaterThan(0)
+    const query={sessionKey,view:result.view,action:'list'}
+    const catalog=await invited.request<{boards:{id:string}[]}>('tldraw.browse',query,{signal})
+    expect(catalog.boards[0].id).toBe('main')
+    for(const route of ['tldraw.browse','tldraw.library']){
+      await expect(invited.request(route,{...query,action:'new',name:'Forbidden',template:'blank'},{signal})).rejects.toThrow()
+    }
     const closed=once(socket,"close",{signal});
     if(reason==="invite")await sender.request("session.members.remove",member,{signal});
     else{
@@ -49,9 +58,7 @@ it("removes the real tldraw sync socket on invitation and role loss",async ({sig
  },{
   invitedScopes:["operator.sessions.read"],maxInvitedAccess:"read",
   setupPlugins:async(state)=>{
-   const root=process.env.TLDRAW_PACKAGE!;
-   for(const name of ["package.json","server.cjs","openclaw.plugin.json"])
-    await state.writeText("tldraw/"+name,await readFile(join(root,name),"utf8"));
+   await cp(process.env.TLDRAW_INSTALLED!,state.statePath("tldraw"),{recursive:true});
    return {slots:{memory:"none"},allow:["tldraw"],entries:{tldraw:{enabled:true,config:{viewerAccess:true}}},load:{paths:[state.statePath("tldraw")]}};
   }
  });

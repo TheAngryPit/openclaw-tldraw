@@ -8,8 +8,8 @@ export function agentColor(name:string){
 }
 export type Cursor={name:string,x:number,y:number,page:string}
 export type Drafts=Map<string,ControlUiComposerHandle>
-export function Controls({backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}:{
- backgroundMode?:string,until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts,cursors:Cursor[]
+export function Controls({boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}:{
+ boardId:string,title:string,backgroundMode?:string,until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts,cursors:Cursor[]
 }){
  const [permission,setPermission]=useState(backgroundMode??'notes')
  const [expires,setExpires]=useState(until)
@@ -65,13 +65,13 @@ export function Controls({backgroundMode,until,editor,host,sessionKey,view,draft
      const text='richText' in s.props ? renderPlaintextFromRichText(editor,s.props.richText) : ''
      return {id:s.id,type:s.type,x:s.x,y:s.y,text}
    })
-   const context=JSON.stringify(data)
+   const context=JSON.stringify({boardId,title,page:editor.getCurrentPageId(),selection:data})
    if(context.length>12000){setError('Select fewer shapes.');return}
    setError('')
    if(!composer){
      if(!host.dock||!agent){setError("Reopen the board from chat.");return}
      const summary=data.map(s=>s.type+" ("+Math.round(s.x)+","+Math.round(s.y)+") "+s.text).join(" | ")
-     const detail:Record<string,string>={}
+     const detail:Record<string,string>={boardId,board:title.slice(0,60)}
      let part=1
      for(const char of summary){
        let id="selection"+part

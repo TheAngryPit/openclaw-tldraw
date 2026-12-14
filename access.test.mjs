@@ -92,3 +92,30 @@ test('browser edits fail before writing when a collaborator changed the document
   assert.throws(()=>commitChanges(room,{clock:4},{},['shape:x'],()=>{}),/Board changed/)
   assert.throws(()=>commitChanges(room,{clock:5},{},['shape:x'],()=>{throw Error('expired')}),/expired/)
 })
+
+test('saved versions cannot be restored across sessions or boards, including after restart',async()=>{
+  const {library}=await import('./library.mjs')
+  const dir=mkdtempSync(join(tmpdir(),'library-test-'))
+  let snapshot={documents:[{id:'one'}]}
+  const restored=[]
+  const start=()=>library(dir,()=>({loadSnapshot:data=>restored.push(data)}),()=>{})
+  const view={scope:'a',board:'main',room:{getCurrentSnapshot:()=>snapshot}}
+  const first=start()
+  const {versions}=first.change(view,{action:'save',name:'Before'})
+  first.close()
+  const db=start()
+  try{
+    snapshot.documents.push({id:'two'})
+    const restore={action:'restore',version:versions[0].id,name:'Copy'}
+    assert.throws(()=>db.change({...view,scope:'b'},restore),/Unknown version/)
+    assert.throws(()=>db.change({...view,board:'other'},restore),/Unknown version/)
+    const copy=db.change(view,restore)
+    assert.equal(db.find('a',copy.id).name,'Copy')
+    assert.ok(!db.find('b',copy.id))
+    assert.equal(restored[0].documents.length,1)
+    db.change(view,{action:'duplicate',name:'Latest'})
+    assert.equal(restored[1].documents.length,2)
+    assert.throws(()=>db.change(view,{action:'new',name:'Invalid',template:'constructor'}))
+    assert.equal(db.list('b','main').boards.length,1)
+  }finally{db.close()}
+})

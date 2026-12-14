@@ -34,3 +34,20 @@
 .oc-presence span{display:flex;align-items:center;gap:6px;max-width:230px;overflow:hidden;padding:4px 10px 4px 4px;background:#fff;color:#182538;border:1px solid #dfe3e6;border-radius:20px;box-shadow:0 2px 6px #13203812}
 .oc-presence b{border-radius:50%;font:600 10px/23px system-ui;width:23px;text-align:center;color:white}
 .oc-presence small{color:#516174}
+.oc-library{width:min(420px,90vw);max-height:80vh;overflow:auto;padding:20px;box-sizing:border-box;border:1px solid #d5dce5;border-radius:16px;background:white;color:#182538;box-shadow:0 12px 60px #10284833;font:14px/1.45 system-ui;overflow-wrap:anywhere}
+.oc-library::backdrop{background:#15213655}
+.oc-library h2,.oc-library h3{margin:0;font-weight:650;font-size:19px}
+.oc-library h3,.oc-library legend{font-size:14px;font-weight:650}
+.oc-library>div,.oc-library fieldset div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
+.oc-library section{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto;margin:14px 0}
+.oc-board .oc-library button,.oc-library input,.oc-library select{font:inherit;margin:0;padding:7px 10px;border:1px solid #ccd5de;border-radius:8px;background:white;color:#18324b;max-width:100%;cursor:pointer}
+.oc-library input{box-sizing:border-box;width:100%;cursor:text}
+.oc-board .oc-library button:disabled{background:#f2f5f8;color:#637080;cursor:default}
+.oc-board .oc-library button:hover:enabled{background:#e8f2ff}
+.oc-library fieldset{margin:18px 0;border:1px solid #dae1ea;padding:12px;border-radius:12px;min-width:0}
+.oc-library p,.oc-library small{display:block;color:#526174;margin:4px 0 10px}
+.oc-library [role=alert]{color:#a12727}
+
+.oc-board>header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.oc-board>header{gap:4px;padding:8px}
+.oc-board>header>button{padding:5px 6px}
