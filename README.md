@@ -2,11 +2,21 @@
 
 Unofficial community developer preview. No endorsement by OpenClaw or tldraw. Open an existing conversation, click **Whiteboard** beside the attachment button, then open the same conversation from another browser. Use the normal tldraw toolbar, pages, cursors, undo, export and fullscreen. The drawing stays alongside chat. Different session incarnations get different boards.
 
-## Access in 0.5.0
+## Access in 0.6.0
 
-Editors can choose **Agents → Allow notes for 15 minutes**. Only this conversation gets that separate permission. It allows plain notes on the first page even with the board closed. Keep the granting Gateway connection open. Select **Stop notes** to end it early. A disconnect, permission revocation, timeout or Gateway restart ends the grant. Closing the editor still cancels interactive editing and cross-session invitations. Anyone who can direct this conversation can use the notes grant. No scheduler or model call starts when you enable it.
+Editors can choose **Agents → Allow notes for 15 minutes** or **Allow diagrams for 15 minutes**. Only this conversation gets that separate permission. Notes allow plain sticky notes on page one. Diagrams also allow new geometric shapes and arrows between those new shapes in one atomic batch. Neither grant permits reading, editing or deleting existing records. Keep the granting Gateway connection open. Select **Stop notes** or **Stop diagrams** to end it early. A disconnect, permission revocation, timeout or Gateway restart ends the grant. Closing the editor still cancels interactive editing and cross-session invitations. Anyone who can direct this conversation can use the notes grant. No scheduler or model call starts when you enable it.
 
 On a Gateway implementing [session read authority](https://github.com/openclaw/openclaw/pull/222619), opt in with `plugins.entries.tldraw.config.viewerAccess: true`. Leave it off on 2026.12.8. If joining as an editor fails, the client tries a separate read method with operator.sessions.read. The server requires retained session authority, enforces both document and object read-only access and rejects delegation. Viewers can see and copy shared content. Hosted files follow the permissions on tldraw.com.
+
+## Background drawing
+
+Send this to whiteboard_draw in the authorized conversation. Choose an unused area before closing the board. Coordinates are page pixels. Choose **Fit board** if new shapes are outside the viewport. An invalid shape, duplicate alias or reference outside the batch rejects the whole diagram. Limit each batch to 50 actions.
+
+    {"actions":[
+      {"op":"geo","as":"draft","text":"Draft","x":440,"y":110,"color":"blue"},
+      {"op":"geo","as":"publish","text":"Publish","geo":"ellipse","x":440,"y":365,"color":"green"},
+      {"op":"arrow","from":"draft","to":"publish","text":"Ready"}
+    ]}
 
 ## Try it in a lab
 
@@ -16,6 +26,7 @@ Use Node 26, Chrome and OpenClaw 2026.12.8 with native plugin UI enabled. In a f
     New-Item -ItemType Junction -Path node_modules/openclaw -Target (Join-Path $env:APPDATA 'npm/node_modules/openclaw')
     npm test
     node native-test.mjs
+    node native-test.mjs --background
     node swarm-test.mjs
     node full-test.mjs
     npm pack ./release
@@ -102,3 +113,20 @@ Open Whiteboard → Board + chat → tldraw.com. Open the hosted app or paste a 
 The local board remains separate. Local agent actions still target the local board. There is no file replication, OAuth token exchange or automatic transfer of chat context. Use the hosted app's sharing controls for external collaborators.
 
 Run node hosted-test.mjs with Chrome and the Windows npm Gateway installed to exercise anonymous editing and local board recovery on ports 31858 and 31859. Run node hosted-test.mjs --login for a private interactive check. Sign in, create an empty test file, add a unique mark, copy its file link, switch files and reopen it by link. Confirm the mark is still present. Close the temporary browser when done. Anonymous persistence does not establish account access.
+
+## Viewer integration test in Core
+
+Use an isolated Core checkout at 6fe37624d6690e019efa84e47e41dd25a1deb043 with its test dependencies installed. Build the plugin first. The test uses synthetic members and pins the local fixture certificate before sending a ticket. Never use its TLS setup outside this test.
+
+    node viewer-handshake.mjs
+    $env:TLDRAW_PACKAGE = (Resolve-Path release).Path
+    $core = Read-Host "Isolated Core checkout"
+    $target = Join-Path $core "src/gateway/server.tldraw-viewer.test.ts"
+    if (Test-Path $target) { throw "Choose a clean checkout" }
+    Copy-Item viewer-core.test.ts $target
+    Push-Location $core
+    try {
+      pnpm exec vitest run --config test/vitest/vitest.gateway-server.config.ts src/gateway/server.tldraw-viewer.test.ts
+    } finally { Pop-Location }
+
+The test file is local to the lab. Keep it out of the Core PR. It checks a denied nonmember, session invite, read-only sync handshake, editor refusal and loss of access after each of two independent changes (invite removal and committed role restriction).

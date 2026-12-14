@@ -4,20 +4,22 @@ import type {ControlUiHost,ControlUiComposerHandle,ControlUiSession} from 'openc
 
 export type Cursor={name:string,x:number,y:number,page:string}
 export type Drafts=Map<string,ControlUiComposerHandle>
-export function Controls({until,editor,host,sessionKey,view,drafts,cursors,agent}:{
- until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts,cursors:Cursor[]
+export function Controls({backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}:{
+ backgroundMode?:string,until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts,cursors:Cursor[]
 }){
+ const [permission,setPermission]=useState(backgroundMode??'notes')
  const [expires,setExpires]=useState(until)
  useEffect(()=>{
    if(!expires)return
    const timer=setTimeout(()=>setExpires(0),Math.max(0,expires-Date.now()))
    return ()=>clearTimeout(timer)
  },[expires])
- async function background(){
+ async function background(mode='notes'){
    setBusy(true)
    setError('')
    try{
-     const result=await host.request<{until:number}>('tldraw.background',{sessionKey,view,enable:!expires})
+     const result=await host.request<{until:number}>('tldraw.background',{sessionKey,view,mode,enable:!expires})
+     setPermission(mode)
      setExpires(result.until)
    }catch{setError('Could not change background access. Reopen this board to check permissions.')}
    finally{setBusy(false)}
@@ -84,9 +86,12 @@ export function Controls({until,editor,host,sessionKey,view,drafts,cursors,agent
   <button disabled={!selected.length} onClick={share}>To chat{selected.length?' · '+selected.length:''}</button>
   <button aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);setError('')}}>Agents · {linked.length}</button>
   {expanded&&<aside className="oc-invite">
-    <strong>Background notes</strong>
-    <p>This conversation can add notes after you close the board. Disconnecting ends access.</p>
-    <button disabled={busy} onClick={background}>{expires?'Stop notes · until '+new Date(expires).toLocaleTimeString():'Allow notes for 15 minutes'}</button>
+    <strong>After closing the board</strong>
+    <p>Allow this conversation to add notes or also create shapes and arrows. Disconnecting ends access.</p>
+    {expires ? <button disabled={busy} onClick={()=>background(permission)}>Stop {permission==='diagram'?'diagrams':'notes'} · until {new Date(expires).toLocaleTimeString()}</button> : <>
+      <button disabled={busy} onClick={()=>background()}>Allow notes for 15 minutes</button>
+      <button disabled={busy} onClick={()=>background('diagram')}>Allow diagrams for 15 minutes</button>
+    </>}
     <hr/>
     <strong>While this board is open</strong>
     <p>Anyone who can direct an invited conversation can use its access. Review allows inspection and comments. Full access includes screenshots, editing and deletion. Uncheck to revoke.</p>

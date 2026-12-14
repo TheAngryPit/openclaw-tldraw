@@ -65,6 +65,8 @@ export default {
       access.assertCurrent()
       view.grant.assertCurrent()
       const {key,room,conn,participant}=view
+      const mode=params.mode??'notes'
+      if(!['notes','diagram'].includes(mode))return deny()
       const previous=background.get(key)
       if(previous && previous.conn!==conn)return deny()
       previous?.stop()
@@ -81,7 +83,7 @@ export default {
         grant.release()
         if(!room.getSessions().length && rooms.get(key)?.room===room)closeRoom(key)
       }
-      background.set(key,{room,conn,participant,grant,until,stop,invites:new Map([[source,{mode:'notes',assertCurrent(){
+      background.set(key,{room,conn,participant,grant,until,mode,stop,invites:new Map([[source,{mode,assertCurrent(){
         if(Date.now()>=until || background.get(key)?.grant!==grant)throw Error('Background permission expired.')
         grant.assertCurrent()
       }}]])})
@@ -119,7 +121,7 @@ export default {
       grant.signal.addEventListener('abort', cancel, { once: true })
       const lease=background.get(key)
       const until=!readOnly && lease && lease.conn===client?.connId ? lease.until : 0
-      respond(true, { readOnly,until,ticket, agentId, view, person, licenseKey: api.pluginConfig?.licenseKey })
+      respond(true, { readOnly,until,backgroundMode:until?lease.mode:undefined,ticket, agentId, view, person, licenseKey: api.pluginConfig?.licenseKey })
     }
     if(api.pluginConfig?.viewerAccess) {
       api.registerGatewayMethod('tldraw.watch',joinBoard(true),{scope:'operator.sessions.read',sessionAccess:{mode:'read'}})

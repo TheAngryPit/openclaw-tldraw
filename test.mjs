@@ -216,22 +216,34 @@ test('two Control UI clients share only the authorized session', async t => {
   const target={agentId:'example',sessionKey:'same-key',sessionId:'A'}
   const ctx={...target,assertInvocationCurrent(){}}
   const background=tool(ctx)
-  const enable=(key,okExpected)=>handlers.get('tldraw.background')({params:{view:board,enable:true},client:{connId:'2'},
+  const enable=(key,okExpected,mode='notes')=>handlers.get('tldraw.background')({params:{view:board,enable:true,mode},client:{connId:'2'},
     sessionAccessAuthority:{target:{...target,sessionKey:key},assertCurrent(){},retain:()=>({signal:controller.signal,release(){},assertCurrent(){controller.signal.throwIfAborted()}})},
     respond(ok){assert.equal(ok,okExpected)}})
   enable('other',false)
   enable('same-key',true)
+  const actions=[{op:'geo',as:'a',text:'Input',x:60,y:300},{op:'geo',as:'b',geo:'ellipse',text:'Result',x:430,y:300},{op:'arrow',from:'a',to:'b'}]
+  await assert.rejects(background.execute('notes-only',{actions}))
+  enable('same-key',false,'full')
+  enable('same-key',true,'diagram')
   await Promise.all([a.close(),b.close(),c.close()])
   await assert.rejects(background.execute('edit',{actions:[{op:'inspect'}]}))
+  await assert.rejects(background.execute('remove',{actions:[{op:'delete',id:one.id}]}))
+  await assert.rejects(background.execute('invalid',{actions:[{...actions[0],text:'Must roll back'},{op:'arrow',from:'a',to:one.id}]}))
+  const diagram=await background.execute('append',{actions})
+  assert.equal(diagram.details.items.length,3)
   const added=await background.execute('closed',{text:'After closing'})
   assert.ok(added.details.id)
   controller.abort()
+  await assert.rejects(background.execute('expired diagram',{actions}))
   await assert.rejects(background.execute('revoked',{text:'Denied'}))
   service.stop()
   service.start({stateDir})
   const restored = await open('A')
   await restored.locator('.tl-shape').nth(1).waitFor({timeout:5000})
   await restored.getByText('example · After closing',{exact:true}).first().waitFor({state:'attached',timeout:5000})
+  for(const name of ['Input','Result'])await restored.getByText(name,{exact:true}).first().waitFor({state:'attached',timeout:5000})
+  assert.equal(await restored.getByText('Must roll back').count(),0)
+  await restored.screenshot({path:'proof/diagram.png'})
   await restored.evaluate(()=>window.view.dispose())
   assert.equal(await restored.locator('.tl-canvas').count(),0)
 })

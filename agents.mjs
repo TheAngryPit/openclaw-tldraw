@@ -1,3 +1,4 @@
+import {appendDiagram} from './diagram.mjs'
 import {ToolAuthorizationError} from 'openclaw/plugin-sdk/channel-actions'
 import {actions,bridge,guidance,permits} from './bridge.mjs'
 import { createShapeId, toRichText } from '@tldraw/tlschema'
@@ -82,6 +83,9 @@ export function collaboration(api) {
         throw new ToolAuthorizationError('Link this conversation to exactly one board with active permission.')
       if(steps){
         const eligible=candidates.filter(v=>permits(v.invites.get(source).mode,steps))
+        const diagram=candidates.find(v=>v.invites.get(source).mode==='diagram')
+        if(!eligible.length && diagram && Array.isArray(steps) && steps.every(s=>['geo','arrow'].includes(s?.op)))
+          return appendDiagram(diagram,source,ctx,steps,signal)
         if(!eligible.length)throw new ToolAuthorizationError('The board invitation does not allow these actions.')
         return executeEditor(eligible[0],source,ctx,steps,signal)
       }

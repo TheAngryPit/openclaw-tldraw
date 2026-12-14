@@ -1,4 +1,4 @@
-import {model} from './fixture.mjs'
+import {model,setPlan} from './fixture.mjs'
 await new Promise(resolve=>model.listen(31739,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
@@ -67,17 +67,61 @@ try {
  await a.waitForTimeout(800)
  await a.screenshot({path:'proof/native.png'})
  console.log('Bidirectional sync passed')
+ if(!process.argv.includes('--background')){
  await a.getByText('Board + chat',{exact:true}).click()
  await a.waitForTimeout(2600)
  await a.screenshot({path:'proof/center.png'})
  await a.getByText('Back to chat',{exact:true}).waitFor()
  await a.getByText('Prototype',{exact:true}).filter({visible:true}).first().waitFor()
+ }
  await a.getByText('Agents · 0').filter({visible:true}).first().click()
  await a.getByText('Allow notes for 15 minutes').click()
  await a.getByText(/^Stop notes/).waitFor()
  await a.screenshot({path:'proof/background.png'})
  await a.getByText(/^Stop notes/).click()
  await a.getByText('Allow notes for 15 minutes').waitFor()
+ if(process.argv.includes('--background')){
+   await b.close()
+   await a.getByText('Allow diagrams for 15 minutes').click()
+   await a.getByText(/^Stop diagrams/).waitFor()
+   await a.getByText('Done',{exact:true}).filter({visible:true}).first().click()
+   const close=a.locator('[aria-label*="Close" i],[title*="Close" i]').filter({visible:true})
+   const button=close.and(a.locator('[aria-label*="Whiteboard" i],[title*="Whiteboard" i]'))
+   if(await button.count())await button.first().click()
+   else await a.mouse.click(1078,22)
+   await a.locator('.tl-canvas').first().waitFor({state:'detached'})
+   if(await a.locator('.tl-canvas').count())throw Error('Local editor still mounted')
+   setPlan({actions:[{op:'geo',x:440,y:110,text:'Draft',color:'blue',as:'a'},
+     {op:'geo',x:440,y:365,text:'Publish',color:'green',geo:'ellipse',as:'b'},
+     {op:'arrow',from:'a',to:'b',text:'Ready'}]})
+   const result=new Promise(resolve=>model.on('request',req=>{
+     let data=''
+     req.on('data',part=>data+=part)
+     req.on('end',()=>{
+       const message=JSON.parse(data).messages?.find(m=>m.role==='tool')
+       if(message)resolve(message.content)
+     })
+   }))
+   const child=spawn(process.execPath,[cli,'gateway','call','chat.send','--params',JSON.stringify({sessionKey:'agent:main:main',message:'Draw the publishing flow',idempotencyKey:randomBytes(12).toString('hex')})],{env,windowsHide:true})
+   if(await new Promise(resolve=>child.on('exit',resolve)))throw Error('chat send failed')
+   if(!String(await result).includes('arrow'))throw Error('Agent did not create an arrow')
+   if(await a.locator('.tl-canvas').count())throw Error('Local editor reappeared')
+   await a.locator('[aria-label*=Whiteboard]').first().click()
+   await a.getByText('Publish',{exact:true}).first().waitFor()
+   await a.getByRole('button',{name:'Fit board',exact:true}).click()
+   await a.locator('.tl-shape[data-shape-type=arrow]').nth(1).waitFor({state:'attached'})
+   await a.locator('.tl-shape[data-shape-type=arrow]').filter({hasText:'Ready'}).first().waitFor({state:'attached'})
+   for(const text of ['Draft','Publish','Ready']){
+     await a.locator('.tl-shape').getByText(text,{exact:true}).first().evaluate(element=>{
+       const bounds=element.getBoundingClientRect()
+       const canvas=document.querySelector('.tl-canvas').getBoundingClientRect()
+       if(!bounds.width||bounds.left<canvas.left||bounds.right>canvas.right||bounds.top<canvas.top||bounds.bottom>canvas.bottom)
+         throw Error('Diagram outside canvas')
+     })
+   }
+   await a.screenshot({path:'proof/closed-board.png'})
+   console.log('Background diagram rendered after reopening')
+ }else{
  await a.getByLabel('This conversation',{exact:true}).filter({visible:true}).first().click()
  await a.waitForTimeout(800)
  await a.screenshot({path:'proof/invite.png'})
@@ -102,4 +146,5 @@ try {
  await a.getByText('Back to chat',{exact:true}).click()
  await a.getByText('Workshop',{exact:true}).first().waitFor()
  console.log('Board workspace and return passed')
+ }
 }finally{await browser?.close();child.kill();model.close()}

@@ -31,6 +31,7 @@ function Board(props:Props) {
 function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Props & {openHosted:()=>void,onFailure:(failed:boolean)=>void}) {
   const [users]=useState(()=>({currentUser:atom<TLUser|null>("participant",null)}))
   const [readOnly,setReadOnly]=useState(false)
+  const [backgroundMode,setBackgroundMode]=useState<string>()
   const [until,setUntil]=useState(0)
   const [view,setView]=useState("")
   const [editor,setEditor]=useState<Editor>()
@@ -40,10 +41,11 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
 
   const uri = useCallback(async () => {
     try {
-      const request=(method:string)=>host.request<{readOnly:boolean,until:number,ticket:string,view:string,person:{id:string,name:string,color:string},agentId:string,licenseKey?:string}>(method,{sessionKey})
+      const request=(method:string)=>host.request<{readOnly:boolean,backgroundMode?:string,until:number,ticket:string,view:string,person:{id:string,name:string,color:string},agentId:string,licenseKey?:string}>(method,{sessionKey})
       const result=await request('tldraw.join').catch(()=>request('tldraw.watch'))
       setReadOnly(result.readOnly)
       setUntil(result.until)
+      setBackgroundMode(result.backgroundMode)
       setLicenseKey(result.licenseKey)
       setAgent(result.agentId)
       setView(result.view)
@@ -71,6 +73,7 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
   return <section className="oc-board">
     <header><strong>{readOnly?'View only':'Local board'}</strong>
       <span role="status" data-live={online}>{online ? 'Gateway live' : store.status === 'loading' ? 'Joining…' : 'Reconnecting…'}</span>
+      {editor && online && <button onClick={()=>editor.zoomToFit()}>Fit board</button>}
       {central && <button onClick={openHosted}>tldraw.com</button>}
       {host.dock && agent && <button onClick={()=>{
         if(central) return host.sessions.open({sessionKey,agentId:agent})
@@ -79,7 +82,7 @@ function ConnectedBoard({host,sessionKey,central,drafts,openHosted,onFailure}:Pr
       }}>{central?"Back to chat":"Board + chat"}</button>}
       <button onClick={e => document.fullscreenElement ? document.exitFullscreen() : e.currentTarget.parentElement?.parentElement?.requestFullscreen()}>Fullscreen</button>
     </header>
-    {editor && online && !readOnly && <div className="oc-tools"><Controls key={view} {...{until,editor,host,sessionKey,view,drafts,cursors,agent}}/></div>}
+    {editor && online && !readOnly && <div className="oc-tools"><Controls key={view} {...{backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}}/></div>}
     <div className="oc-canvas"><Tldraw onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
   </section>
 }
