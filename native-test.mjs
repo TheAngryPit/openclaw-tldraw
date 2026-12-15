@@ -116,6 +116,35 @@ try {
    await button(b,'Fit board').click()
    await b.screenshot({path:'proof/library-chat.png'})
    console.log('Selected board preserved beside chat')
+   if(process.argv.includes('--themes')){
+     for(const [theme,mode,width] of [['dark','dark',1440],['beacon-light','light',820],['dark','dark',390]]){
+       await b.setViewportSize({width:Number(width),height:844})
+       await b.evaluate(({theme,mode})=>{
+         const root=document.documentElement
+         root.dataset.theme=String(theme)
+         root.dataset.themeMode=String(mode)
+         root.dataset.themeResolved=String(mode)
+       },{theme,mode})
+       await b.waitForTimeout(500)
+       await button(b,'Fit board').click({timeout:4000})
+       await b.waitForTimeout(400)
+       await b.screenshot({path:'proof/theme-'+width+'.png'})
+       const board=b.locator('.oc-board:visible').first()
+       console.log(width,await board.evaluate(el=>[el.clientWidth,el.scrollWidth,getComputedStyle(el).backgroundColor,el.querySelector('.tl-container')?.className]))
+       await board.locator('.tl-theme__'+mode).first().waitFor({timeout:4000})
+       if(await board.evaluate(el=>el.clientWidth<300||el.scrollWidth>el.clientWidth+1))throw Error('Horizontal overflow')
+       await library(b)
+       await b.waitForTimeout(450)
+       await b.screenshot({path:'proof/modal-'+width+'.png'})
+       await b.keyboard.press('Escape')
+       await b.getByLabel('Title',{exact:true}).waitFor({state:'hidden',timeout:3000})
+       if(width===390){
+         await board.getByRole('button',{name:/^Agents/}).click()
+         await board.getByText('After closing the board').waitFor()
+         await b.screenshot({path:'proof/agents-mobile.png'})
+       }
+     }
+   }
  }else{
  if(!process.argv.includes('--background')){
  await a.getByText('Board + chat',{exact:true}).click()

@@ -1,53 +1,78 @@
-.oc-board{display:flex;flex-direction:column;height:100%;width:100%;min-height:290px;background:#fcfcfc;color:#202936;font:13px system-ui}
-.oc-board>header{display:flex;align-items:center;padding:10px 14px;gap:12px;border-bottom:1px solid #dfe3e6}
-.oc-board>header span{font-size:12px;color:#946012}
-.oc-board>header span[data-live=true]{color:#117358}
-.oc-board>header span:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:5px}
-.oc-board>header button{margin-left:auto;background:transparent;color:inherit;font:inherit;border:1px solid #d8dfe6;border-radius:7px;padding:5px 9px;cursor:pointer}
-.oc-board>header button:hover{background:#e8edef}
+.oc-board {
+  container: board / inline-size;
+  display:flex; flex-direction:column; position:relative; overflow:hidden;
+  width:100%; height:100%; min-height:290px;
+  background:var(--bg,Canvas); color:var(--text,CanvasText);
+  font:13px/1.45 var(--font-body,system-ui);
+  --line:var(--border,ButtonBorder);
+  --surface:var(--bg-elevated,Canvas);
+  --quiet:var(--muted-strong,var(--muted,GrayText));
+}
+.oc-board>header,.oc-tools,.oc-board nav[aria-label="Board actions"],.oc-library>div,.oc-library fieldset div,.oc-hosted>header {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+}
+.oc-board>header,.oc-tools {padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel,Canvas)}
+.oc-board>header strong {color:var(--text-strong,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:48%}
+.oc-board>header nav {margin-left:auto}
+.oc-board>header span[data-live] {font-size:12px;color:var(--quiet);display:inline-flex;align-items:center;gap:6px}
+.oc-board>header span[data-live]:before {content:'';width:7px;height:7px;border-radius:50%;background:var(--warn,currentColor)}
+.oc-board>header span[data-live=true]:before {background:var(--ok,green)}
+:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :is(button,input:not([type=checkbox]),select) {
+  font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line);
+  border-radius:var(--radius-md,8px); padding:5px 10px; min-height:32px; max-width:100%;
+  box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere;
+}
+:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) button:enabled:hover {background:var(--bg-hover,ButtonFace);border-color:var(--border-hover,ButtonBorder)}
+:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :focus-visible {outline:2px solid var(--accent,Highlight);outline-offset:2px}
+:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) button:disabled {opacity:.55;cursor:default}
+:is(.oc-library,.oc-hosted form) :is(.oc-primary,button[type=submit]):enabled,.oc-hosted form button:first-of-type:enabled {
+  background:var(--accent,Highlight);color:var(--accent-foreground,HighlightText);border-color:transparent
+}
+.oc-library button[aria-current=true],.oc-tools button[aria-expanded=true]{opacity:1;background:var(--accent-subtle,ButtonFace);border-color:var(--accent,Highlight)}
+.oc-board>header button[title]{padding:6px;min-width:32px}
+.oc-board>header svg{display:block;width:16px;height:16px;margin:auto;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round}
+.oc-tools{justify-content:flex-end;padding-block:6px}
+.oc-members{margin-right:auto;display:flex;align-items:center;min-width:0;max-width:45%;gap:3px;color:var(--quiet)}
+.oc-members span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-members b,.oc-presence b{flex:none;border-radius:50%;font-size:11px;line-height:24px;width:24px;text-align:center;color:white}
 .oc-canvas{position:relative;flex:1;min-height:0}
-.oc-board>header button+button{margin-left:0}.oc-board>header{flex-wrap:wrap;gap:6px}
-.oc-board{position:relative}
-.oc-tools{display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid #dfe3e6;flex-wrap:wrap}
-.oc-tools button{border:1px solid #d0dae2;border-radius:6px;color:#213048;background:white;padding:5px 8px;cursor:pointer;font:inherit}
-.oc-tools button:disabled{opacity:.5;cursor:default}
-.oc-members{margin-right:auto;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.oc-invite{z-index:500;position:absolute;top:88px;right:10px;max-width:min(310px,85%);max-height:60%;overflow:auto;background:white;border-radius:10px;padding:16px;box-shadow:0 6px 25px #10284830}
-.oc-invite label{display:flex;align-items:center;gap:8px;margin:12px 0;overflow-wrap:anywhere}
-.oc-agent{position:absolute;background:#5237bb;color:white;padding:4px 9px;border-radius:2px 10px 10px;pointer-events:none;z-index:300}
-.oc-agent{transition:left .2s ease-out,top .2s ease-out}.oc-board{overflow:hidden}@media(prefers-reduced-motion:reduce){.oc-agent{transition:none}}
-.oc-hosted iframe{flex:1;min-height:0;width:100%;border:0}
-.oc-hosted form{margin:auto;padding:24px;max-width:440px;line-height:1.55}
-.oc-hosted input,.oc-hosted form button{background:white;color:#202936;border:1px solid #bec9d5;border-radius:8px;padding:9px 14px;font:inherit}
-.oc-hosted input{display:block;width:100%;box-sizing:border-box;margin:6px 0 16px}
-.oc-hosted form button{cursor:pointer;margin:0 8px 8px 0}
-.oc-hosted form button:first-of-type{background:#20384e;color:white}
-.oc-hosted [role=alert]{color:#a12718}
-.oc-hosted>header{flex-wrap:wrap}
-.oc-hosted>header a{color:#14539e;margin-left:auto}
-.oc-hosted>header button{margin-left:0}
-.oc-login-tip{background:#edf5ff;color:#254565;padding:7px 14px;font-size:12px}
-
-.oc-invite select{display:block;width:100%;font:inherit;background:#f8fafc;color:#202936;border:1px solid #bec9d5;border-radius:6px;padding:6px 8px;margin:6px 0 12px}
-
+.oc-canvas .tl-container:is(.tl-theme__light,.tl-theme__dark){--tl-color-background:var(--bg-content,var(--bg,Canvas));--tl-color-panel:var(--surface);--tl-color-divider:var(--line);--tl-color-text:var(--text,CanvasText);--tl-color-muted-1:var(--quiet)}
+.oc-invite{max-height:80dvh;overflow:auto;padding:20px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-lg,14px);background:var(--surface);color:inherit;box-shadow:var(--shadow-lg);font:inherit;overflow-wrap:anywhere}
+.oc-invite{z-index:500;position:absolute;top:100%;right:8px;width:min(350px,95%);max-height:60cqh}
+.oc-tools{position:relative;z-index:501}
+.oc-invite label{display:flex;align-items:center;gap:8px;margin:12px 0}
+.oc-invite button,.oc-invite select{display:block;width:100%;margin-block:6px}
+.oc-invite hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.oc-library{--line:var(--border,ButtonBorder);--surface:var(--bg-elevated,Canvas);--quiet:var(--muted-strong,var(--muted,GrayText));font:14px/1.45 var(--font-body,system-ui);color:var(--text,CanvasText);padding:16px;box-sizing:border-box;overflow-wrap:anywhere;max-height:80dvh;overflow:auto}
+.oc-avatar{display:grid;place-items:center;overflow:hidden;width:24px;height:24px;border-radius:50%} .oc-avatar>*{max-width:100%;max-height:100%}
+.oc-library h2,.oc-library h3,.oc-library legend{margin:0;font-size:14px;font-weight:600}
+.oc-library h2{font-size:18px}
+.oc-library>div,.oc-library fieldset div{justify-content:space-between;margin:8px 0}
+.oc-library section{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto;margin:12px 0}
+.oc-library fieldset{margin:16px 0;border:1px solid var(--line);padding:12px;border-radius:var(--radius-lg,12px);min-width:0}
+.oc-library fieldset div>*{flex:1 1 auto}
+:is(.oc-library,.oc-hosted form) input:not([type=checkbox]){width:100%;cursor:text}
+.oc-library p,.oc-library small,.oc-invite p,.oc-presence small{display:block;color:var(--quiet);margin:4px 0 10px}
+.oc-board [role=alert]{color:var(--danger,CanvasText)}
+.oc-agent{position:absolute;color:white;padding:4px 9px;border-radius:2px 10px 10px;pointer-events:none;z-index:300}
 .oc-presence{position:absolute;top:56px;left:12px;z-index:290;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
-.oc-presence span{display:flex;align-items:center;gap:6px;max-width:230px;overflow:hidden;padding:4px 10px 4px 4px;background:#fff;color:#182538;border:1px solid #dfe3e6;border-radius:20px;box-shadow:0 2px 6px #13203812}
-.oc-presence b{border-radius:50%;font:600 10px/23px system-ui;width:23px;text-align:center;color:white}
-.oc-presence small{color:#516174}
-.oc-library{width:min(420px,90vw);max-height:80vh;overflow:auto;padding:20px;box-sizing:border-box;border:1px solid #d5dce5;border-radius:16px;background:white;color:#182538;box-shadow:0 12px 60px #10284833;font:14px/1.45 system-ui;overflow-wrap:anywhere}
-.oc-library::backdrop{background:#15213655}
-.oc-library h2,.oc-library h3{margin:0;font-weight:650;font-size:19px}
-.oc-library h3,.oc-library legend{font-size:14px;font-weight:650}
-.oc-library>div,.oc-library fieldset div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
-.oc-library section{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto;margin:14px 0}
-.oc-board .oc-library button,.oc-library input,.oc-library select{font:inherit;margin:0;padding:7px 10px;border:1px solid #ccd5de;border-radius:8px;background:white;color:#18324b;max-width:100%;cursor:pointer}
-.oc-library input{box-sizing:border-box;width:100%;cursor:text}
-.oc-board .oc-library button:disabled{background:#f2f5f8;color:#637080;cursor:default}
-.oc-board .oc-library button:hover:enabled{background:#e8f2ff}
-.oc-library fieldset{margin:18px 0;border:1px solid #dae1ea;padding:12px;border-radius:12px;min-width:0}
-.oc-library p,.oc-library small{display:block;color:#526174;margin:4px 0 10px}
-.oc-library [role=alert]{color:#a12727}
-
-.oc-board>header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
-.oc-board>header{gap:4px;padding:8px}
-.oc-board>header>button{padding:5px 6px}
+.oc-presence>span{display:flex;align-items:center;gap:6px;max-width:230px;overflow:hidden;padding:4px 10px 4px 4px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm)}
+.oc-presence small{margin:0}
+.oc-hosted iframe{flex:1;min-height:0;width:100%;border:0}
+.oc-hosted form{margin:auto;padding:24px;max-width:440px;line-height:1.55;overflow:auto}
+.oc-hosted input{display:block;margin:6px 0 16px}
+.oc-hosted form button{margin:0 8px 8px 0}
+.oc-hosted>header a{color:inherit;margin-left:auto}
+.oc-login-tip{background:var(--accent-subtle,Canvas);padding:8px 14px}
+@container board (max-width:560px){
+  .oc-board>header nav{width:100%;margin:0;justify-content:space-between}
+  .oc-board>header,.oc-tools{padding:6px 8px;gap:4px}
+  .oc-members{flex:1}
+  .oc-board>header nav[aria-label="Board actions"]{gap:4px}
+  .oc-board>header nav[aria-label="Board actions"] button{padding-inline:6px}
+  .oc-board>header nav[aria-label="Board actions"] button[title]{display:grid;place-items:center}
+}
+@media (pointer:coarse),(max-width:700px){
+  :is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :is(button,select,input:not([type=checkbox])){min-height:44px;min-width:44px}
+  .oc-library{padding:14px}
+}

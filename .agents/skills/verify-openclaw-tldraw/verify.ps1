@@ -1,0 +1,68 @@
+param([switch]$Doctor,[switch]$Candidate)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/../../..").Path
+Set-Location $root
+function CheckPorts {
+  $ports=Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 31738,31739
+  if($ports){throw 'Lab ports in use. Leave existing processes alone.'}
+}
+CheckPorts
+foreach($name in 'node','npm.cmd','gh','tar.exe'){Get-Command $name|Out-Null}
+node --check native-test.mjs
+if($LASTEXITCODE){throw 'Harness syntax'}
+node -e "require('node:sqlite');require('playwright');console.log(process.version,require(process.env.APPDATA+'/npm/node_modules/openclaw/package.json').version)"
+if($LASTEXITCODE){throw 'Missing lab dependencies'}
+if(!(Test-Path "$env:ProgramFiles/Google/Chrome/Application/chrome.exe")){throw 'Chrome required'}
+if($Candidate){
+  $asset='openclaw-tldraw-0.10.0.tgz'
+  $sha=(Get-FileHash "$root/$asset").Hash
+}else{
+$repo='TheAngryPit/openclaw-tldraw'
+if((gh api "repos/$repo" --jq .visibility) -ne 'private'){throw 'Check private access'}
+$asset='openclaw-tldraw-0.9.0.tgz'
+$sha='22a3c7dc4d7090486926758b349686d11a7d73803d167740d3ee252d71c6f88c'
+if((gh api "repos/$repo/releases/tags/v0.9.0" --jq '.assets[0].digest') -ne "sha256:$sha"){throw 'Unexpected release'}
+}
+if($Doctor){'Doctor OK';exit 0}
+$run=Join-Path $root ('proof/verify-'+[guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path "$run/scratch"|Out-Null
+Write-Output $run
+Set-Location "$run/scratch"
+try {
+  if($Candidate){Copy-Item "$root/$asset" .}else{gh release download v0.9.0 -R $repo -p $asset}
+  if($LASTEXITCODE -or (Get-FileHash $asset).Hash -ne $sha){throw 'Archive mismatch'}
+  $sha|Set-Content "$run/hash.txt"
+  tar.exe -xf $asset
+  if($LASTEXITCODE){throw 'Extraction failed'}
+  npm.cmd install --prefix package --offline --ignore-scripts --no-audit --no-fund
+  if($LASTEXITCODE){throw 'Offline dependency cache incomplete'}
+  $env:TLDRAW_LAB_PACKAGE=(Resolve-Path package).Path
+  $env:TEMP=$env:TMP=(Get-Location).Path
+  Get-ChildItem Env:OPENCLAW_*|ForEach-Object {Remove-Item -LiteralPath ("Env:"+$_.Name)}
+  Set-Location $run
+  CheckPorts
+  $extra=@()
+  if($Candidate){$extra+='--themes'}
+  node "$root/native-test.mjs" --library @extra 1>stdout.log 2>stderr.log
+  $code=$LASTEXITCODE
+  $code|Set-Content exit.txt
+  Get-Content stdout.log
+  if($code){throw 'UI failed. Inspect private stderr locally.'}
+  foreach($file in 'one','two','three','native','library','library-flow','library-chat'){
+    if((Get-Item "proof/$file.png").Length -lt 1000){throw "Missing $file"}
+  }
+  $db=@(Get-ChildItem scratch -Filter library.sqlite -Recurse)
+  if($db.Count -ne 1){throw 'Expected one new catalog'}
+  node -e "const db=new (require('node:sqlite').DatabaseSync)(process.argv[1],{readOnly:true});const list=t=>db.prepare('SELECT name FROM '+t+' ORDER BY name').all().map(r=>r.name);const names=list('boards'),versions=list('versions');console.log(JSON.stringify({names,versions}));require('node:assert/strict').deepEqual([names,versions],[['Decision map','Restored · Initial sketch','Second map'],['Initial sketch']]);db.close()" $db[0].FullName >catalog.json
+  if($LASTEXITCODE){throw 'Catalog mismatch'}
+  Get-Content catalog.json
+} finally {
+  Set-Location $root
+  CheckPorts
+  Add-Type -AssemblyName Microsoft.VisualBasic
+  $path=(Resolve-Path -LiteralPath "$run/scratch").Path
+  if($path -ne "$run\scratch" -or (Get-Item $path).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)){throw 'Unexpected scratch path'}
+  [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($path,'OnlyErrorDialogs','SendToRecycleBin')
+  if(Test-Path $path){throw 'Scratch retained'}
+}
+Get-Item "$run/proof/library-chat.png","$run/catalog.json"|Select-Object Name,Length

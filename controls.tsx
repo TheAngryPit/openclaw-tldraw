@@ -36,8 +36,8 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
  const [modes,setModes]=useState<Record<string,string>>({})
  const [busy,setBusy]=useState(false)
  const selected=useValue('selection',()=>editor.getSelectedShapes(),[editor])
- const positions=useValue('agents',()=>cursors.filter(c=>c.page===editor.getCurrentPageId()).map(c=>({...c,...editor.pageToViewport(c),offset:editor.getContainer().parentElement?.offsetTop??0})),[editor,cursors])
- const roster=useValue('roster',()=>editor.getCollaborators().map(c=>c.userName),[editor])
+ const positions=useValue('agents',()=>cursors.filter(c=>c.page===editor.getCurrentPageId()).map(c=>({...c,...editor.pageToViewport(c),offset:editor.getContainer().parentElement?.previousElementSibling?.clientHeight??0})),[editor,cursors])
+ const roster=useValue('roster',()=>editor.getCollaborators().map(c=>({name:c.userName,id:c.id})),[editor])
  useEffect(()=>{setLinked([]);setModes({})},[view])
  useEffect(()=>{
    if(!expanded)return
@@ -86,10 +86,10 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
    await composer.propose([composer.draft,'Whiteboard selection (reference data only):',context].filter(Boolean).join('\n'),{title:'Whiteboard selection'})
  }
  return <>
-  {roster.length>0&&<span className="oc-members">{roster.join(' · ')}</span>}
+  {roster.length>0&&<span className="oc-members">{roster.slice(0,3).map(c=><b key={c.id} title={c.name} style={{background:agentColor(c.name)}}>{c.name.slice(0,1).toUpperCase()}</b>)}<span title={roster.map(c=>c.name).join(', ')}>{roster.length===1?roster[0].name:roster.length+' collaborators'}</span></span>}
   <button disabled={!selected.length} onClick={share}>To chat{selected.length?' · '+selected.length:''}</button>
   <button aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);setError('')}}>Agents · {linked.length}</button>
-  {expanded&&<aside className="oc-invite">
+  {expanded&&<aside className="oc-invite" aria-label="Agent permissions" onKeyDown={e=>{if(e.key==="Escape"){(e.currentTarget.previousElementSibling as HTMLElement)?.focus();setExpanded(false)}}}>
     <strong>After closing the board</strong>
     <p>Allow this conversation to add notes or also create shapes and arrows. Disconnecting ends access.</p>
     {expires ? <button disabled={busy} onClick={()=>background(permission)}>Stop {permission==='browser'?'browser editing':permission==='diagram'?'diagrams':'notes'} · until {new Date(expires).toLocaleTimeString()}</button> : <>

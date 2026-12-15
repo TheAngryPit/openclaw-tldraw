@@ -1,9 +1,9 @@
 import {Library} from './library'
 import {HostedBoard} from './hosted'
 import {execute} from './editor'
-import {agentColor,Controls,type Drafts,type Cursor} from './controls'
+import {Controls,type Drafts,type Cursor} from './controls'
 import {atom,createUserId,UserRecordType,type Editor,type TLUser} from 'tldraw'
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Tldraw, inlineBase64AssetStore } from 'tldraw'
 import { useSync } from '@tldraw/sync'
@@ -11,6 +11,15 @@ import { getAssetUrlsByImport } from './assets'
 import type { ControlUiPlugin, ControlUiHost } from 'openclaw/plugin-sdk/control-ui'
 import 'tldraw/tldraw.css'
 import './panel.css'
+
+function AgentAvatar({host,id}:{host:ControlUiHost,id:string}){
+  const node=useRef<HTMLSpanElement>(null)
+  useLayoutEffect(()=>{
+    const avatar=host.components?.mountAgentAvatar?.(node.current!,{agentId:id,label:id})
+    return ()=>avatar?.dispose()
+  },[host,id])
+  return <span className="oc-avatar" ref={node}/>
+}
 
 const assets = getAssetUrlsByImport()
 
@@ -38,6 +47,26 @@ function ConnectedBoard({boardId,choose,host,sessionKey,central,drafts,openHoste
   const [until,setUntil]=useState(0)
   const [view,setView]=useState("")
   const [editor,setEditor]=useState<Editor>()
+  useLayoutEffect(()=>{
+    if(!editor)return
+    const root=document.documentElement
+    const sync=()=>{
+      const mode=root.dataset.themeMode || root.dataset.themeResolved || getComputedStyle(root).colorScheme
+      editor.setColorMode(mode==='dark'?'dark':'light')
+    }
+    const observer=new MutationObserver(sync)
+    observer.observe(root,{attributes:true,attributeFilter:['class','style','data-theme','data-theme-mode','data-theme-resolved']})
+    sync()
+    return ()=>observer.disconnect()
+  },[editor])
+  useLayoutEffect(()=>{
+    if(!central || !host.dock)return
+    const narrow=matchMedia('(max-width: 900px)')
+    const fit=()=>{if(narrow.matches && host.dock?.openSessionKey===sessionKey)host.dock.close()}
+    fit()
+    narrow.addEventListener('change',fit)
+    return ()=>narrow.removeEventListener('change',fit)
+  },[central,host,sessionKey])
   type Activity={name:string,job:string,state:string}
   const [activity,setActivity]=useState<Activity[]>([])
   const [cursors,setCursors]=useState<Cursor[]>([])
@@ -84,20 +113,23 @@ function ConnectedBoard({boardId,choose,host,sessionKey,central,drafts,openHoste
   return <section className="oc-board">
     <header><strong title={title}>{readOnly?'View only':boardId==='main'?'Local board':title}</strong>
       <span role="status" data-live={online}>{online ? 'Gateway live' : store.status === 'loading' ? 'Joining…' : 'Reconnecting…'}</span>
-      {online && <Library key={view} {...{host,sessionKey,view,boardId,readOnly,choose}}/>}
-      {editor && online && <button onClick={()=>editor.zoomToFit()}>Fit board</button>}
+      <nav aria-label="Board actions">{online && <Library key={view} {...{host,sessionKey,view,boardId,readOnly,choose}}/>}
+      {editor && online && <button aria-label="Fit board" title="Fit board" onClick={()=>{
+        const bounds=editor.getCurrentPageBounds()
+        if(bounds)editor.zoomToBounds(bounds,{inset:Math.min(190,editor.getViewportScreenBounds().width*0.4)})
+      }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 8h8v8H8z"/></svg></button>}
       {central && <button onClick={openHosted}>tldraw.com</button>}
       {host.dock && agent && <button onClick={()=>{
         if(central) return host.sessions.open({sessionKey,agentId:agent})
-        host.dock?.openSession({sessionKey,agentId:agent,label:"Conversation",context:{page:"Whiteboard"}})
+        if(!matchMedia("(max-width: 900px)").matches)host.dock?.openSession({sessionKey,agentId:agent,label:"Conversation",context:{page:"Whiteboard"}})
         host.navigation.openPage({id:"workspace",params:{board:sessionKey,boardId}})
       }}>{central?"Back to chat":"Board + chat"}</button>}
-      <button onClick={e => document.fullscreenElement ? document.exitFullscreen() : e.currentTarget.parentElement?.parentElement?.requestFullscreen()}>Fullscreen</button>
+      <button aria-label="Fullscreen" title="Fullscreen" onClick={e => document.fullscreenElement ? document.exitFullscreen() : e.currentTarget.closest(".oc-board")?.requestFullscreen()}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></nav>
     </header>
     {editor && online && !readOnly && <div className="oc-tools"><Controls key={view} {...{boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}}/></div>}
     <div className="oc-canvas">
       <div className="oc-presence" role="status">{activity.map(item=>
-        <span key={item.job}><b style={{background:agentColor(item.name)}}>{item.name.slice(0,2).toUpperCase()}</b>
+        <span key={item.job}><AgentAvatar host={host} id={item.name}/>
           {item.name} <small>{item.state}</small></span>)}</div>
       <Tldraw onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
   </section>

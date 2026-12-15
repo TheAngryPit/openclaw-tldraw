@@ -2,6 +2,10 @@
 
 Unofficial community developer preview. No endorsement by OpenClaw or tldraw. Open an existing conversation, click **Whiteboard** beside the attachment button, then open the same conversation from another browser. Use the normal tldraw toolbar, pages, cursors, undo, export and fullscreen. The drawing stays alongside chat. Different session incarnations get different boards.
 
+## Control UI in 0.10.0
+
+The local board follows Control UI theme tokens and switches the tldraw editor between light and dark. Library uses the host dialog. Agent activity uses the host agent avatar. Collaborator initials indicate presence only. On screens up to 900 CSS pixels wide, opening the workspace leaves room for drawing by keeping the conversation undocked. Use Back to chat to return. The hosted iframe keeps its own theme.
+
 ## Session library in 0.9.0
 
 Open **Library** in the local board. Main retains the original SQLite file. Each new board belongs to the current session incarnation. Opening a board in another session by ID is rejected. Editors can create a blank board, a decision flow or a retrospective. The board list refreshes when opened. Choose **Fit board** to frame the result.
