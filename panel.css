@@ -36,7 +36,25 @@
 .oc-members span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oc-members b,.oc-presence b{flex:none;border-radius:50%;font-size:11px;line-height:24px;width:24px;text-align:center;color:white}
 .oc-canvas{position:relative;flex:1;min-height:0}
-.oc-canvas .tl-container:is(.tl-theme__light,.tl-theme__dark){--tl-color-background:var(--bg-content,var(--bg,Canvas));--tl-color-panel:var(--surface);--tl-color-divider:var(--line);--tl-color-text:var(--text,CanvasText);--tl-color-muted-1:var(--quiet)}
+.oc-canvas .tl-container:is(.tl-theme__light,.tl-theme__dark){--tl-color-background:var(--bg-content,var(--bg,Canvas));--tl-color-panel:var(--surface);--tl-color-divider:var(--line);--tl-color-text:var(--text,CanvasText);
+  --tl-color-text-0:var(--text-strong,var(--text,CanvasText));
+  --tl-color-text-1:var(--text,CanvasText);
+  --tl-color-text-3:var(--quiet);
+  --tl-color-text-disabled:var(--muted,GrayText);
+  --tl-color-low:var(--bg-hover,ButtonFace);
+  --tl-color-low-border:var(--line);
+  --tl-color-panel-contrast:var(--panel-strong,var(--surface));
+  --tl-color-panel-overlay:color-mix(in srgb,var(--surface) 88%,transparent);
+  --tl-color-panel-transparent:color-mix(in srgb,var(--surface) 0%,transparent);
+  --tl-color-selected:var(--accent,Highlight);
+  --tl-color-selected-contrast:var(--accent-foreground,HighlightText);
+  --tl-color-primary:var(--accent,Highlight);
+  --tl-color-focus:var(--accent,Highlight);
+  --tl-color-selection-stroke:var(--accent,Highlight);
+  --tl-color-selection-fill:color-mix(in srgb,var(--accent,Highlight) 18%,transparent);
+  --tl-color-danger:var(--danger,CanvasText);
+  --tl-color-success:var(--ok,CanvasText);
+}
 .oc-invite{max-height:80dvh;overflow:auto;padding:20px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-lg,14px);background:var(--surface);color:inherit;box-shadow:var(--shadow-lg);font:inherit;overflow-wrap:anywhere}
 .oc-invite{z-index:500;position:absolute;top:100%;right:8px;width:min(350px,95%);max-height:60cqh}
 .oc-tools{position:relative;z-index:501}

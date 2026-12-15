@@ -117,10 +117,18 @@ try {
    await b.screenshot({path:'proof/library-chat.png'})
    console.log('Selected board preserved beside chat')
    if(process.argv.includes('--themes')){
-     for(const [theme,mode,width] of [['dark','dark',1440],['beacon-light','light',820],['dark','dark',390]]){
+     const darkAccents=new Set()
+     for(const [theme,mode,width] of [['dark','dark',1440],['custom','dark',1440],['beacon-light','light',820],['dark','dark',390]]){
        await b.setViewportSize({width:Number(width),height:844})
        await b.evaluate(({theme,mode})=>{
          const root=document.documentElement
+         if(theme==='custom'){
+           root.style.setProperty('--accent','#4adeb3')
+           root.style.setProperty('--accent-foreground','#102821')
+           root.style.setProperty('--bg-content','#102821')
+         }else{
+           for(const prop of ['--accent','--accent-foreground','--bg-content'])root.style.removeProperty(prop)
+         }
          root.dataset.theme=String(theme)
          root.dataset.themeMode=String(mode)
          root.dataset.themeResolved=String(mode)
@@ -128,14 +136,27 @@ try {
        await b.waitForTimeout(500)
        await button(b,'Fit board').click({timeout:4000})
        await b.waitForTimeout(400)
-       await b.screenshot({path:'proof/theme-'+width+'.png'})
+       const label=theme==='custom'?'custom':width
+       await b.screenshot({path:'proof/theme-'+label+'.png'})
        const board=b.locator('.oc-board:visible').first()
+       const accent=await board.locator('.tl-container').first().evaluate(el=>{
+         const css=getComputedStyle(el)
+         const value=(key)=>css.getPropertyValue(key).trim()
+         const expected=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
+         for(const token of ['selected','focus','selection-stroke','primary']){
+           if(!expected||value('--tl-color-'+token)!==expected)throw Error('Host accent mismatch: '+token)
+         }
+         return expected
+       })
+       if(mode==='dark')darkAccents.add(accent)
+       if(theme==='custom'&&darkAccents.size!==2)throw Error('Palette change missed')
+       console.log(theme,accent)
        console.log(width,await board.evaluate(el=>[el.clientWidth,el.scrollWidth,getComputedStyle(el).backgroundColor,el.querySelector('.tl-container')?.className]))
        await board.locator('.tl-theme__'+mode).first().waitFor({timeout:4000})
        if(await board.evaluate(el=>el.clientWidth<300||el.scrollWidth>el.clientWidth+1))throw Error('Horizontal overflow')
        await library(b)
        await b.waitForTimeout(450)
-       await b.screenshot({path:'proof/modal-'+width+'.png'})
+       await b.screenshot({path:'proof/modal-'+label+'.png'})
        await b.keyboard.press('Escape')
        await b.getByLabel('Title',{exact:true}).waitFor({state:'hidden',timeout:3000})
        if(width===390){

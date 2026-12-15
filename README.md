@@ -4,7 +4,7 @@ Unofficial community developer preview. No endorsement by OpenClaw or tldraw. Op
 
 ## Control UI in 0.10.0
 
-The local board follows Control UI theme tokens and switches the tldraw editor between light and dark. Library uses the host dialog. Agent activity uses the host agent avatar. Collaborator initials indicate presence only. On screens up to 900 CSS pixels wide, opening the workspace leaves room for drawing by keeping the conversation undocked. Use Back to chat to return. The hosted iframe keeps its own theme.
+The local board follows Control UI theme tokens and switches the tldraw editor between light and dark. Active tools, selection and focus also follow the host accent when switching between two palettes in the same mode. Drawing colors remain document settings. Library uses the host dialog. Agent activity uses the host agent avatar. Collaborator initials indicate presence only. On screens up to 900 CSS pixels wide, opening the workspace leaves room for drawing by keeping the conversation undocked. Use Back to chat to return. The hosted iframe keeps its own theme.
 
 ## Session library in 0.9.0
 

@@ -14,7 +14,7 @@ node -e "require('node:sqlite');require('playwright');console.log(process.versio
 if($LASTEXITCODE){throw 'Missing lab dependencies'}
 if(!(Test-Path "$env:ProgramFiles/Google/Chrome/Application/chrome.exe")){throw 'Chrome required'}
 if($Candidate){
-  $asset='openclaw-tldraw-0.10.0.tgz'
+  $asset='openclaw-tldraw-0.10.1.tgz'
   $sha=(Get-FileHash "$root/$asset").Hash
 }else{
 $repo='TheAngryPit/openclaw-tldraw'
