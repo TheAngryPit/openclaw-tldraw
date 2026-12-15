@@ -23,7 +23,12 @@ function AgentAvatar({host,id}:{host:ControlUiHost,id:string}){
 
 const assets = getAssetUrlsByImport()
 
-type Props = {initialBoard?:string,host: ControlUiHost, sessionKey:string, central?:boolean,drafts:Drafts}
+function captureView(editor:Editor,key:string){
+  const {x,y,z}=editor.getCamera()
+  return {key,page:editor.getCurrentPageId(),camera:{x,y,z},selection:[...editor.getSelectedShapeIds()]}
+}
+type ResumeSlot={last?:ReturnType<typeof captureView>}
+type Props = {resume?:ResumeSlot,initialBoard?:string,host: ControlUiHost, sessionKey:string, central?:boolean,drafts:Drafts}
 function Board(props:Props) {
   const [boardId,choose]=useState(props.initialBoard||'main')
   const modeKey='oc-tldraw:hosted:'+props.sessionKey
@@ -39,7 +44,8 @@ function Board(props:Props) {
   if (failed) return <div role="alert">Check your access to this conversation and whether the Gateway supports viewers. <button onClick={()=>setFailed(false)}>Try again</button></div>
   return <ConnectedBoard key={boardId} boardId={boardId} choose={choose} {...props} onFailure={setFailed} openHosted={()=>setHosted(true)}/>
 }
-function ConnectedBoard({boardId,choose,host,sessionKey,central,drafts,openHosted,onFailure}:Props & {choose:(id:string)=>void,boardId:string,openHosted:()=>void,onFailure:(failed:boolean)=>void}) {
+function ConnectedBoard({resume,boardId,choose,host,sessionKey,central,drafts,openHosted,onFailure}:Props & {choose:(id:string)=>void,boardId:string,openHosted:()=>void,onFailure:(failed:boolean)=>void}) {
+  const resumeKey=useRef<string|undefined>(undefined)
   const [title,setTitle]=useState('Main')
   const [users]=useState(()=>({currentUser:atom<TLUser|null>("participant",null)}))
   const [readOnly,setReadOnly]=useState(false)
@@ -73,10 +79,28 @@ function ConnectedBoard({boardId,choose,host,sessionKey,central,drafts,openHoste
   const [agent,setAgent]=useState<string>()
   const [licenseKey, setLicenseKey] = useState<string>()
 
+  useLayoutEffect(()=>{
+    if(!editor||!resume)return
+    const key=resumeKey.current
+    const last=resume.last
+    delete resume.last
+    if(!key)return
+    if(last?.key===key && editor.getPages().some(p=>p.id===last.page)){
+      editor.setCurrentPage(last.page)
+      editor.setCamera(last.camera)
+      const shapes=editor.getCurrentPageShapeIds()
+      editor.setSelectedShapes(last.selection.filter(id=>shapes.has(id)))
+    }
+    return ()=>{
+      if(!editor.isDisposed && key===resumeKey.current)resume.last=captureView(editor,key)
+    }
+  },[editor,resume])
+
   const uri = useCallback(async () => {
     try {
-      const request=(method:string)=>host.request<{title:string,readOnly:boolean,backgroundMode?:string,until:number,ticket:string,view:string,person:{id:string,name:string,color:string},agentId:string,licenseKey?:string}>(method,{sessionKey,boardId})
+      const request=(method:string)=>host.request<{resumeKey?:string,title:string,readOnly:boolean,backgroundMode?:string,until:number,ticket:string,view:string,person:{id:string,name:string,color:string},agentId:string,licenseKey?:string}>(method,{sessionKey,boardId})
       const result=await request('tldraw.join').catch(()=>request('tldraw.watch'))
+      resumeKey.current=result.resumeKey
       setTitle(result.title??'Main')
       setReadOnly(result.readOnly)
       setUntil(result.until)
@@ -139,6 +163,7 @@ export default {
   id: 'tldraw',
   activate(host) {
     const drafts:Drafts=new Map()
+    const resume:ResumeSlot={}
     const page = host.ui.registerPage({
       id:"workspace",label:"Whiteboard",
       mount(container,context){
@@ -146,7 +171,7 @@ export default {
         function update(next: typeof context){
           const key=next.props.board
           const initialBoard=next.props.boardId
-          root.render(key ? <Board drafts={drafts} initialBoard={initialBoard} key={JSON.stringify([key,initialBoard])} host={host} sessionKey={key} central/> : <p>Open a board from a conversation.</p>)
+          root.render(key ? <Board resume={resume} drafts={drafts} initialBoard={initialBoard} key={JSON.stringify([key,initialBoard])} host={host} sessionKey={key} central/> : <p>Open a board from a conversation.</p>)
         }
         update(context)
         return {update,dispose:()=>root.unmount()}

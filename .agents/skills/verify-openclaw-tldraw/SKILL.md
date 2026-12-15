@@ -10,7 +10,7 @@ From the repository root use a separate PowerShell 7 process. Run Doctor first. 
 
 Use the existing repo dependencies, Windows npm OpenClaw (tested with 2026.12.8), Node with node:sqlite, Chrome, gh and cached Playwright 1.66.0. The helper downloads the private release, checks its pinned digest and installs dependencies offline with lifecycle scripts disabled. It starts native-test.mjs --library with a fresh temporary home and generated token. Gateway readiness requires /readyz, seeding Workshop via sessions.patch and two live canvases (Both boards live). Never run concurrent labs or target a personal Gateway.
 
-For a trusted local 0.10.1 archive built with node build.mjs and npm pack ./release --ignore-scripts, append -Candidate to both commands. This checks local copy integrity only. It also runs the theme and viewport journey. Inspect theme-*.png and modal-*.png for 1440, 820 and 390 CSS pixels. Host theme attributes are simulated, not changed via Settings.
+For a trusted local 0.10.2 archive built with node build.mjs and npm pack ./release --ignore-scripts, append -Candidate to both commands. This checks local copy integrity only. It also runs the theme and viewport journey. Inspect theme-*.png and modal-*.png for 1440, 820 and 390 CSS pixels. Host theme attributes are simulated, not changed via Settings.
 
 ## Doctor
     pwsh -NoProfile -File .agents/skills/verify-openclaw-tldraw/verify.ps1 -Doctor

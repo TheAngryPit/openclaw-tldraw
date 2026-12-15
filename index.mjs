@@ -147,7 +147,8 @@ export default {
       grant.signal.addEventListener('abort', cancel, { once: true })
       const lease=background.get(key)
       const until=!readOnly && lease && lease.conn===client?.connId ? lease.until : 0
-      respond(true, { title:info.name,readOnly,until,backgroundMode:until?lease.mode:undefined,ticket, agentId, view, person, licenseKey: api.pluginConfig?.licenseKey })
+      const resumeKey=client?.connId ? createHash('sha256').update(JSON.stringify([key,client.connId,readOnly])).digest('hex') : undefined
+      respond(true, { resumeKey,title:info.name,readOnly,until,backgroundMode:until?lease.mode:undefined,ticket, agentId, view, person, licenseKey: api.pluginConfig?.licenseKey })
     }
     if(api.pluginConfig?.viewerAccess) {
       api.registerGatewayMethod('tldraw.watch',joinBoard(true),{scope:'operator.sessions.read',sessionAccess:{mode:'read'}})

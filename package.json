@@ -1,6 +1,6 @@
 {
   "name": "openclaw-tldraw",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "Shared session whiteboards for OpenClaw",
   "main": "index.mjs",
   "scripts": {

@@ -2,6 +2,10 @@
 
 Unofficial community developer preview. No endorsement by OpenClaw or tldraw. Open an existing conversation, click **Whiteboard** beside the attachment button, then open the same conversation from another browser. Use the normal tldraw toolbar, pages, cursors, undo, export and fullscreen. The drawing stays alongside chat. Different session incarnations get different boards.
 
+## Workspace continuity in 0.10.2
+
+The Control UI can unmount the workspace during Settings navigation. On return the plugin rechecks access and restores the last page, camera and surviving selected shapes for the same board, connection and access mode. Only the most recent workspace view is kept in memory. A fresh connection, another board, a deleted page or a permission change can reset the view. This does not restore undo history, unsent edits or agent permissions.
+
 ## Control UI in 0.10.0
 
 The local board follows Control UI theme tokens and switches the tldraw editor between light and dark. Active tools, selection and focus also follow the host accent when switching between two palettes in the same mode. Drawing colors remain document settings. Library uses the host dialog. Agent activity uses the host agent avatar. Collaborator initials indicate presence only. On screens up to 900 CSS pixels wide, opening the workspace leaves room for drawing by keeping the conversation undocked. Use Back to chat to return. The hosted iframe keeps its own theme.

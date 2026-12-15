@@ -14,7 +14,7 @@ node -e "require('node:sqlite');require('playwright');console.log(process.versio
 if($LASTEXITCODE){throw 'Missing lab dependencies'}
 if(!(Test-Path "$env:ProgramFiles/Google/Chrome/Application/chrome.exe")){throw 'Chrome required'}
 if($Candidate){
-  $asset='openclaw-tldraw-0.10.1.tgz'
+  $asset='openclaw-tldraw-0.10.2.tgz'
   $sha=(Get-FileHash "$root/$asset").Hash
 }else{
 $repo='TheAngryPit/openclaw-tldraw'
@@ -69,7 +69,7 @@ Get-Item "$run/proof/library-chat.png","$run/catalog.json"|Select-Object Name,Le
 if($Settings){
   $rows=@(Get-Content "$run/settings.json" -Raw|ConvertFrom-Json)
   if($rows.Count -ne 6){throw 'Incomplete theme evidence'}
-  if($rows|Where-Object { !$_.retained -or !$_.selected }){
+  if($rows|Where-Object { !$_.sameView -or !$_.samePage -or !$_.selected }){
     throw 'Palette sequence completed but workspace continuity failed. See settings.json.'
   }
 }
