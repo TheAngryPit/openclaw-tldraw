@@ -28,3 +28,8 @@ The harness closes Chrome, its own Gateway child and the model listener. The wra
 
 ## Helpers
 verify.ps1 is the only helper. Use the two commands above without dot-sourcing. Revalidate the release pin and journey expectations together for a new version.
+
+## Real Settings journey
+    pwsh -NoProfile -File .agents/skills/verify-openclaw-tldraw/verify.ps1 -Candidate -Settings
+
+This runs the four board journeys plus settings.mjs instead of the simulated theme sweep. Requires access to the public tweakcn preset registry. Inspect [continuity](features/settings.md) separately from automatic board recovery. A finished run alone cannot prove uninterrupted editing.

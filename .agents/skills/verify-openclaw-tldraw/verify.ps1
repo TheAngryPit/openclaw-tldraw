@@ -1,4 +1,4 @@
-param([switch]$Doctor,[switch]$Candidate)
+param([switch]$Doctor,[switch]$Candidate,[switch]$Settings)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../../..").Path
 Set-Location $root
@@ -42,7 +42,7 @@ try {
   Set-Location $run
   CheckPorts
   $extra=@()
-  if($Candidate){$extra+='--themes'}
+  if($Settings){$extra+='--settings'}elseif($Candidate){$extra+='--themes'}
   node "$root/native-test.mjs" --library @extra 1>stdout.log 2>stderr.log
   $code=$LASTEXITCODE
   $code|Set-Content exit.txt
@@ -66,3 +66,10 @@ try {
   if(Test-Path $path){throw 'Scratch retained'}
 }
 Get-Item "$run/proof/library-chat.png","$run/catalog.json"|Select-Object Name,Length
+if($Settings){
+  $rows=@(Get-Content "$run/settings.json" -Raw|ConvertFrom-Json)
+  if($rows.Count -ne 6){throw 'Incomplete theme evidence'}
+  if($rows|Where-Object { !$_.retained -or !$_.selected }){
+    throw 'Palette sequence completed but workspace continuity failed. See settings.json.'
+  }
+}

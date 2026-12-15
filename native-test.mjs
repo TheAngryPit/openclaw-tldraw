@@ -116,6 +116,10 @@ try {
    await button(b,'Fit board').click()
    await b.screenshot({path:'proof/library-chat.png'})
    console.log('Selected board preserved beside chat')
+   if(process.argv.includes('--settings')){
+     const {settingsThemes}=await import('./.agents/skills/verify-openclaw-tldraw/settings.mjs')
+     await settingsThemes(b)
+   }
    if(process.argv.includes('--themes')){
      const darkAccents=new Set()
      for(const [theme,mode,width] of [['dark','dark',1440],['custom','dark',1440],['beacon-light','light',820],['dark','dark',390]]){
