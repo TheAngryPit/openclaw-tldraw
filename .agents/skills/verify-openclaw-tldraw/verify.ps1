@@ -17,7 +17,14 @@ if($Settings){
   node --check "$PSScriptRoot/settings.mjs"
   if($LASTEXITCODE){throw 'Settings harness syntax'}
 }
+function CheckBoardSkill([string]$PackageRoot){
+  $manifest=Get-Content -LiteralPath "$PackageRoot/openclaw.plugin.json" -Raw | ConvertFrom-Json
+  if($manifest.skills -notcontains './skills'){throw 'Missing agent skill registration'}
+  $skill=Get-FileHash -LiteralPath "$PackageRoot/skills/tldraw/SKILL.md"
+  if($skill.Hash -ne (Get-FileHash -LiteralPath "$root/skills/tldraw/SKILL.md").Hash){throw 'Stale tldraw skill. Run node build.mjs first.'}
+}
 if($Current){
+  CheckBoardSkill "$root/release"
   if($Candidate -or !$Settings){throw 'Use -Current with -Settings only'}
   foreach($file in 'package.json','server.cjs','worker.js','dist/control-ui/index.js','openclaw.plugin.json'){
     Get-Item -LiteralPath "$root/release/$file"|Out-Null
@@ -50,6 +57,7 @@ try {
   $sha|Set-Content "$run/hash.txt"
   tar.exe -xf $asset
   if($LASTEXITCODE){throw 'Extraction failed'}
+  if($Current){CheckBoardSkill 'package'}
   npm.cmd install --prefix package --offline --ignore-scripts --no-audit --no-fund
   if($LASTEXITCODE){throw 'Offline dependency cache incomplete'}
   $env:TLDRAW_LAB_PACKAGE=(Resolve-Path package).Path
@@ -70,8 +78,12 @@ try {
   }
   $db=@(Get-ChildItem scratch -Filter library.sqlite -Recurse)
   if($db.Count -ne 1){throw 'Expected one new catalog'}
-  node -e "const db=new (require('node:sqlite').DatabaseSync)(process.argv[1],{readOnly:true});const list=t=>db.prepare('SELECT name FROM '+t+' ORDER BY name').all().map(r=>r.name);const names=list('boards'),versions=list('versions');console.log(JSON.stringify({names,versions}));require('node:assert/strict').deepEqual([names,versions],[['Decision map',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Restored · Automatic snapshot']:[]),'Restored · Initial sketch',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Restored · Media']:[]),'Second map'],['Initial sketch',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Media']:[])]]);db.close()" $db[0].FullName >catalog.json
-  if($LASTEXITCODE){throw 'Catalog mismatch'}
+  node -e "const db=new (require('node:sqlite').DatabaseSync)(process.argv[1],{readOnly:true,timeout:5000});const list=t=>db.prepare('SELECT name FROM '+t+' ORDER BY name').all().map(r=>r.name);const names=list('boards'),versions=list('versions');console.log(JSON.stringify({names,versions}));require('node:assert/strict').deepEqual([names,versions],[['Decision map',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Restored · Automatic snapshot']:[]),'Restored · Initial sketch',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Restored · Media']:[]),'Second map'],['Initial sketch',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Media']:[])]]);db.close()" $db[0].FullName >catalog.json 2>catalog.stderr.log
+  if($LASTEXITCODE){
+    Get-Content catalog.stderr.log
+    if(!(Get-Item catalog.json).Length){throw 'Catalog read failed. Inspect catalog.stderr.log.'}
+    throw 'Catalog mismatch. Compare catalog.json with the expected boards and versions.'
+  }
   Get-Content catalog.json
 } finally {
   Set-Location $root

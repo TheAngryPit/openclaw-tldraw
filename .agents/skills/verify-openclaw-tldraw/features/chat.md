@@ -1,8 +1,12 @@
 # Board beside chat
 
+## Automatic inline drawing
+
+On a built Core with inline views and session authority, set TLDRAW_TEST_CLI to its openclaw.mjs. After Doctor, check ports 31878 and 31879 are free and run `node turns-test.mjs --auto-board` separately with an authorized Codex subscription. The harness grants timed diagram access and closes the panel. The synthetic user asks for an editable launch plan without naming a tool. Terra sees the Gateway tool catalog via the test adapter, then supplies arguments for its choices. Verify draw and show were both selected, the inline shapes and arrows are visible clear of the toolbars in proof/auto-board.png, and the drawing returns after reload. The adapter supplies the closing text. Do not infer direct provider routing or automatic permission from this result.
+
 ## Point and Talk
 
-Build the plugin with `node build.mjs`, then run `node --test --test-name-pattern="Talk reference" test.mjs`. Inspect proof/point.png. Verify different taps on two screens, no fallback to another person's point, denial with two linked screens, clear, repoint, review-only access and revocation. Set TLDRAW_LIVE_REFERENCE=1 for the optional Terra adapter using synthetic text. This does not test the microphone.
+Build the plugin with `node build.mjs`, then run `node --test --test-name-pattern="Talk reference" test.mjs`. Inspect proof/point.png. Verify different taps on two screens, no fallback to another person's point, denial with two linked screens, clear, repoint, review-only access and revocation. Set TLDRAW_LIVE_REFERENCE=1 for the optional Terra adapter using synthetic text. This exercises a simulated transcript and the browser plugin. The test does not initiate a Talk session or use a microphone. On the drawing screen use Agents → This conversation → Review and comment, then Point. A second screen can display the same board without granting the same session access a second time. A second live Review or Full grant makes reference lookup ambiguous.
 
 For device proof, open the same board on iPad and desktop. Grant Review only on iPad. Point at a randomly labelled shape with Pencil. Ask via desktop Talk without saying its label. Confirm the spoken response, then clear the point and check the next request asks for clarification. Check that handwriting still works after leaving Point.
 
