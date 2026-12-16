@@ -177,6 +177,8 @@ for(const scenario of ['comments','shared','revoke','mermaid','embedded'])test(s
     await b.evaluate(()=>window.embed('widget',{sessionKey:'Second',widget:{name:'Board',props:{sessionKey:'B'}},canMutate:false,canGrant:false}))
     for(const p of [a,b])await p.locator('.oc-embedded [data-live=true]').waitFor({timeout:5000})
     await b.getByText('View only',{exact:true}).waitFor()
+    await b.locator('main').evaluate(el=>Object.assign(el.style,{height:'396px',width:'444px'}))
+    assert.equal((await b.locator('.oc-embedded').boundingBox()).height,396)
     assert.equal(await b.locator('.oc-tools').count(),0)
     await a.bringToFront()
     await a.locator('[data-testid="tools.rectangle"]').first().click()

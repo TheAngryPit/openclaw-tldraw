@@ -120,4 +120,4 @@ Last priority. Native child execution works. A test provider assigns the slots a
 
 ## 30. Embedded boards in chat and dashboards (Partial)
 
-Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw the same two rectangles. The viewer could not draw. Dashboard passed in the plugin harness. Live dashboard and model invocation pending.
+Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw the same two rectangles. The viewer could not draw. The native dashboard on the PR Gateway showed two matching editor strokes and no viewer stroke in a 444 x 392 widget. The pen toolbar worked. The R shortcut went to chat during one automated focus test. Verify keyboard routing and live model invocation.

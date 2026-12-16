@@ -365,7 +365,7 @@ export default {
         return {update,dispose:()=>root.unmount()}
       },
     })
-    function embed(container:HTMLElement){
+    function embed(container:HTMLElement,widget=false){
       const root=createRoot(container)
       function render(host:ControlUiHost,sessionKey:string,boardId:unknown,watchOnly:boolean,canGrant:boolean){
         const id=boardId===undefined?'main':boardId
@@ -373,7 +373,7 @@ export default {
           root.render(<p>Invalid board reference.</p>)
           return
         }
-        root.render(<div className="oc-embedded"><Board key={JSON.stringify([sessionKey,id,watchOnly,canGrant])}
+        root.render(<div className={widget?"oc-embedded oc-widget":"oc-embedded"}><Board key={JSON.stringify([sessionKey,id,watchOnly,canGrant])}
           initialBoard={id} host={host} drafts={drafts} sessionKey={sessionKey} watchOnly={watchOnly} canGrant={canGrant}/></div>)
       }
       return {render,dispose:()=>root.unmount()}
@@ -393,7 +393,7 @@ export default {
     const widget=host.ui.registerWidget?.({
       id:'canvas',label:'Whiteboard',
       mount(container,context){
-        const {render,dispose}=embed(container)
+        const {render,dispose}=embed(container,true)
         function update(next:typeof context){
           render(next.host,next.props.sessionKey,next.props.widget.props?.boardId,next.props.canMutate!==true,next.props.canGrant===true)
         }

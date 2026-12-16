@@ -24,7 +24,8 @@ function relay(req,res,head){
  req.pipe(r)
 }
 proxy.on('request',relay);proxy.on('upgrade',relay)
-const embedded=process.argv.includes('--embedded')
+const dashboard=process.argv.includes('--dashboard')
+const embedded=dashboard||process.argv.includes('--embedded')
 const viewer=process.argv.includes('--viewer')
 const reader=viewer||process.argv.includes('--reader')
 const cfg=join(home,'openclaw.json')
@@ -40,6 +41,11 @@ try{
  if(init.exitCode!==null)throw Error('seed startup')
  const patch=spawn(process.execPath,[cli,'gateway','call','sessions.patch','--params',JSON.stringify({key:'agent:main:main',label:'Workshop'})],{env:{...env,OPENCLAW_GATEWAY_TOKEN:seed},windowsHide:true,stdio:'ignore'})
  if((await once(patch,'exit'))[0])throw Error('seed failed')
+ if(dashboard){
+   const widget={sessionKey:'agent:main:main',name:'sketch',title:'Whiteboard',content:{kind:'plugin',pluginKind:'tldraw:canvas',props:{boardId:'main'}},placement:{size:'lg'}}
+   const put=spawn(process.execPath,[cli,'gateway','call','board.widget.put','--params',JSON.stringify(widget)],{env:{...env,OPENCLAW_GATEWAY_TOKEN:seed},windowsHide:true,stdio:['ignore','ignore','inherit']})
+   if((await once(put,'exit'))[0])throw Error('widget seed failed')
+ }
  console.log('Workshop seeded')
 }finally{if(init.exitCode===null){init.kill();await once(init,'exit')};writeFileSync(cfg,JSON.stringify(config))}
 if(reader){
@@ -57,7 +63,7 @@ if(reader){
  const profiles=spawn(process.execPath,['--import','tsx','--input-type=module','-e',`
    import {ensureProfileForEmail} from './src/state/user-profiles.ts'
    import {setUserProfileRole} from './src/state/user-profile-writes.worker.ts'
-   if(${embedded}){
+   if(${embedded&&!dashboard}){
      const {replaceSessionEntrySync,appendTranscriptMessage}=await import('./src/config/sessions/session-accessor.ts')
      const sessionKey='agent:main:main',sessionId='board-proof',env=process.env,agentId='main'
      replaceSessionEntrySync({sessionKey,agentId,env},{sessionId,updatedAt:Date.now(),label:'Workshop',visibility:'shared'})
@@ -100,7 +106,7 @@ async function open(i){
  })
  p.on('websocket',ws=>ws.on('framereceived',({payload})=>{try{const m=JSON.parse(payload);if(m.error)console.log(safe(m.error.message));if(m.payload?.type==='hello-ok')console.log('connected',i,m.payload.auth?.scopes)}catch{}}))
  if(embedded)p.on('console',m=>{if(m.type()==='error'&&/plugin|tldraw/i.test(m.text()))console.log(safe(m.text()))})
- await p.goto(origin+'/?session=agent:main:main')
+ await p.goto(origin+(dashboard?'/dashboard/main':'/?session=agent:main:main'))
  if(!embedded)await p.locator('[aria-label*=Whiteboard]').first().click({timeout:15000})
  if(reader&&!viewer&&i===1){
    await p.getByRole('alert').filter({hasText:'Check your access'}).waitFor({timeout:15000})
@@ -110,7 +116,7 @@ async function open(i){
  }
  await p.locator('.oc-board [data-live=true]').waitFor({timeout:embedded?30000:10000})
  if(embedded)console.log('Board bounds',await p.locator('.oc-board').first().boundingBox())
- if(embedded)await p.screenshot({path:join(root,'chat-'+i+'.png')})
+ if(embedded)await p.screenshot({path:join(root,(dashboard?'dashboard-':'chat-')+i+'.png')})
  return p
 }
 try{
@@ -125,10 +131,11 @@ try{
      page=p
      const canvas=p.locator('.oc-board:visible .tl-canvas').first()
      await canvas.click({position:{x:65,y}})
-     if(p===a)await p.locator('.oc-board:visible [data-testid="tools.rectangle"]').first().click()
+     if(dashboard&&p===a)await p.locator('.oc-board:visible [data-testid="tools.draw"]:visible').first().click()
+     else if(p===a)await p.locator('.oc-board:visible [data-testid="tools.rectangle"]').first().click()
      else {
        await canvas.evaluate(el=>el.closest('.tl-container').focus())
-       await p.keyboard.press('r')
+       if(!dashboard)await p.keyboard.press('r')
      }
      const box=await canvas.boundingBox()
      await p.mouse.move(box.x+75,box.y+y)
@@ -138,14 +145,14 @@ try{
      await p.keyboard.press('Escape')
    }
    const shape=p=>p.locator('.oc-board:visible .tl-shape')
-   await draw(a,120)
+   await draw(a,dashboard?65:120)
    await shape(a).first().waitFor()
    page=b
    await b.bringToFront()
    await shape(b).first().waitFor()
-   console.log('Editor rectangle visible to viewer')
-   await draw(b,embedded?155:240)
-   await draw(a,embedded?195:360)
+   console.log('Editor shape visible to viewer')
+   await draw(b,dashboard?90:embedded?155:240)
+   await draw(a,dashboard?140:embedded?195:360)
    await shape(b).nth(1).waitFor()
    if(process.argv.includes('--mermaid')){
      const canvas=a.locator('.oc-board:visible .tl-container').first()
@@ -186,7 +193,7 @@ try{
      console.log('Palette',colors)
      await board.screenshot({path:join(root,p===a?'editor.png':'viewer.png')})
    }
-   console.log('Both clients show Editor and Viewer. Two editor rectangles, no viewer rectangle.')
+   console.log('Both clients show Editor and Viewer. Two editor shapes, no viewer shape.')
  }else if(reader){
    await a.bringToFront()
    await a.locator('.oc-board [data-live=true]').waitFor()
