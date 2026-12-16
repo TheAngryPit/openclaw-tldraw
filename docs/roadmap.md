@@ -118,6 +118,6 @@ One ordinary chat message. Only the coordinator was invited. Ten native sessions
 
 Last priority. Native child execution works. A test provider assigns the slots and verifies all returned IDs. Verify autonomous planning and visual review with a live coordinator, including a correction on the same board.
 
-## 30. Embedded boards in chat and dashboards (Partial)
+## 30. Embedded boards in chat and dashboards (Done)
 
-Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw the same two rectangles. The viewer could not draw. The native dashboard on the PR Gateway showed two matching editor strokes and no viewer stroke in a 444 x 392 widget. The pen toolbar worked. The R shortcut went to chat during one automated focus test. Verify keyboard routing and live model invocation.
+Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw the same two rectangles. The viewer could not draw. The native dashboard on the PR Gateway showed two matching editor strokes and no viewer stroke in a 444 x 392 widget. The pen toolbar and R shortcut worked without typing into chat. Terra 6.1 chose whiteboard_show via a test adapter. The Gateway executed it and Chrome restored the live board after reload. The adapter supplied the final text. Direct provider integration remains untested.

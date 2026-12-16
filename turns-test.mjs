@@ -1,4 +1,4 @@
-import {model,plans,completed} from './fixture.mjs'
+import {showPrompt,model,plans,completed} from './fixture.mjs'
 import assert from 'node:assert/strict'
 await new Promise(resolve=>model.listen(31879,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
@@ -10,14 +10,15 @@ import {chromium} from 'playwright'
 const dir=mkdtempSync(join(tmpdir(),'oc-tldraw-'))
 mkdirSync('proof',{recursive:true})
 const native=process.env.NATIVE_TEAM==='1'
+const show=process.argv.includes('--show-board')
 const ten=native||process.env.TERRA_TEN==='1'
-const team=native?['main']:ten?['main','scout','nova','atlas','pixel','luna','coral','wave','sky','ember']:['main','scout']
+const team=native||show?['main']:ten?['main','scout','nova','atlas','pixel','luna','coral','wave','sky','ember']:['main','scout']
 const port=31878
 const token=randomBytes(32).toString('hex')
 const cfg=join(dir,'openclaw.json')
-writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31879/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{list:team.map(id=>({id,default:id==='main'})),defaults:{...(ten?{maxConcurrent:10,...(native?{subagents:{maxConcurrent:10,maxChildrenPerAgent:10}}:{})}:{}),model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
+writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:show?['whiteboard_show','whiteboard_draw']:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31879/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{list:team.map(id=>({id,default:id==='main'})),defaults:{...(ten?{maxConcurrent:10,...(native?{subagents:{maxConcurrent:10,maxChildrenPerAgent:10}}:{})}:{}),model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
 const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
-const cli=join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
+const cli=process.env.TLDRAW_TEST_CLI||join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
 const child=spawn(process.execPath,[cli,'gateway','run','--port',String(port),'--bind','loopback'],{env,windowsHide:true})
 const log=()=>{}
 child.stdout.on('data',log);child.stderr.on('data',log)
@@ -32,6 +33,19 @@ try {
  if(await new Promise(resolve=>init.on('exit',resolve))) throw Error('session creation failed')
  }))
  browser=await chromium.launch({channel:'chrome'})
+ if(show){
+   const page=await browser.newPage()
+   await page.goto(origin+'/?session=agent:main:main#token='+token)
+   const input=page.locator('textarea:visible,[contenteditable=true]:visible').last()
+   await input.fill(showPrompt)
+   await input.press('Enter')
+   const board=page.locator('[data-plugin-inline-view] .oc-board [data-live=true]').first()
+   await board.waitFor({timeout:120000})
+   await page.reload()
+   await board.waitFor()
+   await page.screenshot({path:'proof/show-board.png'})
+   console.log('Live board visible after reload')
+ }else{
  async function open(record=false){
    const p=await browser.newPage({...(record?{recordVideo:{dir:'proof/recordings',size:{width:1440,height:800}}}:{}),viewport:{width:1440,height:800}})
    await p.goto(origin+'/?session=agent:main:main#token='+token)
@@ -137,4 +151,5 @@ try {
  console.log('Native mention triggered a Gateway turn and a synthetic reply in the thread.')
  }
  }
-}catch(error){if(browser)await browser.contexts().at(-1)?.pages()[0]?.locator('.oc-board').first().screenshot({path:'proof/mention-debug.png'}).catch(()=>{});throw error}finally{await browser?.close();child.kill();model.close()}
+}
+}catch(error){if(browser&&!show)await browser.contexts().at(-1)?.pages()[0]?.locator('.oc-board').first().screenshot({path:'proof/mention-debug.png'}).catch(()=>{});throw error}finally{await browser?.close();child.kill();model.close()}

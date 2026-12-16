@@ -38,8 +38,10 @@ For a dashboard, use the plugin widget kind `tldraw:canvas` with `boardId` set t
 
 | Surface | Evidence |
 | --- | --- |
-| Conversation | Two Chrome clients opened a seeded tool result on a test Gateway. Only the editor could draw. Live model selection of the tool remains unverified. |
+| Conversation | Two Chrome clients opened a seeded tool result on a test Gateway. Only the editor could draw. In a separate test, Terra 6.1 selected `whiteboard_show` through a test adapter. OpenClaw executed the call and restored the live board after reload. |
 | Dashboard | A native dashboard on the test Gateway synced two pen strokes between an editor and a viewer. The viewer could not add a stroke. |
+
+![Live board restored in the conversation after a tool call](docs/inline.png)
 
 ## Work with people and agents
 
@@ -51,12 +53,12 @@ A tldraw.com link opens a separately hosted file. Its owner controls sharing on 
 
 ## Roadmap
 
-The [full roadmap](docs/roadmap.md) tracks 19 completed items, 6 in progress and 5 planned. These are priorities for discussion, with no release dates attached.
+The [full roadmap](docs/roadmap.md) tracks 20 completed items, 5 in progress and 5 planned. These are priorities for discussion, with no release dates attached.
 
 | Stage | What we want people to do |
 | --- | --- |
 | Working in the preview | Sketch together, follow cursors, mention people in comments, recover a version, annotate images and turn Mermaid into editable shapes. Agents can inspect the viewport and edit the same objects. |
-| Next to verify | Open a live board from a model-generated reply and check dashboard keyboard focus. Check permissions with real sign-ins, custom themes and an existing tldraw.com file. |
+| Next to verify | Repeat the conversation test with a direct model provider. Check permissions with real sign-ins, custom themes and an existing tldraw.com file. |
 | Sketch to prototype | Select a wireframe, ask an agent to build a preview, mark up the result and iterate in the same conversation. |
 | Visual workflows | Connect shapes to authorized tools and run a workflow explicitly from the board. |
 | Hosted boards | Let agents edit an open tldraw.com file through the official MCP integration, respecting the file owner's sharing settings. |

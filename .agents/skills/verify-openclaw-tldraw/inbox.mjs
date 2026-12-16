@@ -131,7 +131,11 @@ try{
      page=p
      const canvas=p.locator('.oc-board:visible .tl-canvas').first()
      await canvas.click({position:{x:65,y}})
-     if(dashboard&&p===a)await p.locator('.oc-board:visible [data-testid="tools.draw"]:visible').first().click()
+     if(dashboard&&p===a){
+       console.log('Canvas focused',await canvas.evaluate(el=>el.closest('.oc-board').contains(document.activeElement)))
+       await p.keyboard.press('r')
+       if(await p.locator('textarea').evaluateAll(nodes=>nodes.some(n=>n.value==='r')))throw Error('Shortcut typed in chat')
+     }
      else if(p===a)await p.locator('.oc-board:visible [data-testid="tools.rectangle"]').first().click()
      else {
        await canvas.evaluate(el=>el.closest('.tl-container').focus())
@@ -146,6 +150,7 @@ try{
    }
    const shape=p=>p.locator('.oc-board:visible .tl-shape')
    await draw(a,dashboard?65:120)
+   if(dashboard)await a.locator('.tl-shape[data-shape-type=geo]').first().waitFor()
    await shape(a).first().waitFor()
    page=b
    await b.bringToFront()

@@ -321,7 +321,7 @@ function ConnectedBoard({watchOnly,canGrant=true,comment,resume,boardId,choose,h
   }, assets: media.store })
   if (store.status === 'error') return <div role="alert">Cannot join this board. Check your session access and reopen the panel.</div>
   const online = store.status === 'synced-remote' && store.connectionStatus === 'online'
-  return <section className="oc-board">
+  return <section className="oc-board" data-chat-autotype-exempt="">
     <header><strong title={title}>{readOnly?'View only':boardId==='main'?'Local board':title}</strong>
       <span role="status" data-live={online}>{online ? 'Gateway live' : store.status === 'loading' ? 'Joining…' : 'Reconnecting…'}</span>
       <nav aria-label="Board actions">{online && editor && members.length>0 && <Participants members={members} editor={editor}/>}{online && editor && <Library key={view} {...{editor,host,sessionKey,view,boardId,readOnly,choose}}/>}
