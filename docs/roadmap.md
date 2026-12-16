@@ -1,0 +1,123 @@
+# Whiteboard roadmap
+
+16 December 2026. Done refers to the specific behavior tested. Each entry describes its limits.
+
+## 1. Real-time board sync (Done)
+
+Two Chrome contexts exchanged shapes and arrows on the same operator account. Distinct accounts are tracked in 13.
+
+## 2. Board library and templates (Done)
+
+Create, duplicate, save and restore copies. Decision flow tested in two browsers. Automatic history is 06.
+
+## 3. Agent drawing and editing (Done)
+
+Two simulated agents drew separate strokes of a single house concurrently. Two Chrome clients received both shape IDs. See 18 for the live ten-agent run.
+
+## 4. Autonomous background agents (Partial)
+
+Timed grants support notes, diagrams and browser editing. Connection loss ends access. No autonomous scheduler.
+
+## 5. Native identities and roles (Partial)
+
+People lists Gateway profiles and effective access. Two synthetic proxy identities connected as editors on isolated 2026.12.8. Both saw both editors. Browser fixtures verified Viewer and live revocation. Core f930f90291bd with explicit profile roles admitted the editor and denied the reader. Viewer access was off. Read mode still missing in 03d0bcd888f0. PR #222619 fff2970b1b0 passed live in two Chrome contexts with viewerAccess enabled. The editor and viewer saw the same two shape IDs after a denied write join and a viewer draw attempt. Real login methods and upstream approval remain pending. Board-only on 2026.12.8. Inbox opened the original thread on 2026.12.15-beta.1 and main f930f90291b.
+
+## 6. Automatic version history (Done)
+
+Recovered an older drawing into a separate board. Main retained the newer comment and reply. Tested disconnect, restart, scope, 12 snapshots and 32 MiB retention. Five-minute timer not timed in the UI.
+
+## 7. Comments and mentions (Done)
+
+15 Dec. Two proxy profiles verified Inbox delivery and opening the original comment on main f930f90291b and 2026.12.15-beta.1. On 2026.12.8 the sender sees a board-only notice. Two human profiles and two scripted agents replied in one native thread. Only Scout was tagged. Revocation blocked its next reply. A viewer reopened the thread and legacy drawing. A real isolated Gateway dispatched a tagged session and a synthetic model replied. Human unread alerts and direct thread navigation passed. Two authenticated profiles tested native Inbox delivery and reopened the original comment on 2026.12.15-beta.1.
+
+## 8. Shared editing without locks (Done)
+
+Supersedes the previous conflict guard. Two authorized agents moved and relabeled one shape concurrently. One corrected the text directly. Undo and redo kept x=365 and a later move to x=370 in both browsers. Undoing a move preserved text from another editor, including a new edit before redo. Concurrent label replacements converged on one text in both editors. Undo and redo preserved subsequent peer text while moving the shape. Same-axis moves converged on 380 in one run and 395 in another. Undo and redo preserved later peer positions. Same parent only. Recheck the internal history hook when upgrading tldraw.
+
+## 9. Large files and media (Done)
+
+PNG recovery passed in packaged Control UI. WebM played on a peer and a viewer after restart. Offline archive and restore preserved live boards, manual saves and checkpoints. Other codecs remain untested.
+
+## 10. Cross-Gateway collaboration (Planned)
+
+Deferred to a general OpenClaw design. Explore Reef for introductions only. Require scoped grants and revocation before live sync. No custom Gateway link in this plugin.
+
+## 11. Sync with tldraw.com (Partial)
+
+Codex created a shape visible in OpenClaw and an independent guest browser. Both browsers exchanged live edits and removed their test shapes. Page, selection and viewport links passed. Three simulated profiles passed. One editor lost access, including viewer fallback and reload. The other two exchanged new shapes in both directions. On a second hosted board the Codex guest drew a rectangle, the browser owner removed it and disabled sharing. Reopening failed in Codex and a fresh anonymous browser required login. Owner access survived reload. Original board verified too. An active anonymous guest lost the canvas. A fresh visit required sign-in. Sharing remained off after owner reload. Hosted sharing only offered link-wide access on these boards.
+
+## 12. Native Control UI integration (Done)
+
+Host palette, responsive controls and workspace recovery tested. Physical mobile and real agent avatar checks remain.
+
+## 13. Independent participant permissions (Done)
+
+Chrome test with simulated profiles passed. Two editors delegated independently. Revoking one invitation left the other active. Revoking the second editor disconnected their agent. The same profile rejoined as a viewer and could neither edit nor delegate. Original goal: two independent accounts. External authentication remains an optional integration check.
+
+## 14. Two agent turns on one board (Done)
+
+Gateway 2026.12.8 and plugin 0.10.2. Two shared-owner Chrome connections invited main for notes and scout for full access. Concurrent chat.send calls used synthetic model responses. Both tools returned Note added and both browsers displayed both unique notes. Original goal of live inference remains an optional integration check.
+
+## 15. Live cursors and agent activity (Done)
+
+Local candidate. Both Chrome clients mounted native main and scout avatars and showed both notes. Viewer followed two successive point actions and lost the marker after expiry. Movement follows reported actions only. No inferred pointer path.
+
+## 16. Undo and redo across navigation (Done)
+
+Packaged Control UI retained undo and redo across two switches. Same connection only, eight recent boards per surface. Changed drawings invalidate history.
+
+## 17. Visual context for agents (Done)
+
+Viewport PNG, page and editable shape IDs together. Verified with two browsers.
+
+## 18. Swarm drawing from one request (Done)
+
+Lab proof. Terra 6.1 divided one brief among ten parallel Terra workers. A local adapter synchronized their strokes in ten Gateway sessions. Two Chrome clients agreed on 20 boat strokes and 23 final strokes. Overlap 3.664 s and 3.180 s. Same operator. See 28 for native chat dispatch.
+
+## 19. Annotate in chat (Done)
+
+Local file picker on the shared board. Two clients saw the image and stroke. A synthetic vision provider received both in the same PNG. Restored a version and deleted the stroke independently. Pending chat attachments are unavailable in the composer SDK.
+
+## 20. Editable Mermaid diagrams (Done)
+
+Flowcharts, state diagrams, sequences and mind maps passed paste, sync, undo and redo. SQLite confirmed both arrow endpoints after redo. Packaged Control UI on fff2970b1b0 delivered a flowchart and undo to a viewer. 6,820,905 UI bytes. Paste can overlap existing shapes. Use a clear area.
+
+## 21. Research maps (Done)
+
+Editable claim, source and counterexample. A peer opened an intercepted HTTPS fixture with its fragment. Replacing and removing links and reopening a background citation after restart passed.
+
+## 22. Sketch to prototype (Planned)
+
+Pass a selected sketch to an agent, preview the result and iterate from annotations.
+
+## 23. Visual workflows (Planned)
+
+Reuse shapes, ports and bindings. Connect explicit runs to authorized OpenClaw tools.
+
+## 24. Hosted agent editing (Planned)
+
+Use official MCP on an open tldraw.com file. Test identity and concurrent edits independently of document sync in 11.
+
+## 25. Native presence and accessibility (Done)
+
+People uses native tldraw follow and stop. Enter toggled follow, Escape restored focus, slash chat reached the peer, and agent pointers had zero transition duration with reduced motion. Tested in separate browser contexts with simulated profiles.
+
+## 26. Custom canvas experiences (Planned)
+
+Provide an example extending the editor with a custom shape and shared schema. Test persistence and older boards.
+
+## 27. Canvas styles and themes (Partial)
+
+Two clients kept matching shape IDs in light and dark themes. Default strokes measured 15.87:1 and 17.00:1 against the canvas. Other palette colors and custom themes in simultaneous sessions remain pending.
+
+## 28. Native subagents on the same board (Done)
+
+One ordinary chat message. Only the coordinator was invited. Ten native sessions_spawn runs used Terra 6.1 through a test provider. The scripted coordinator inspected all 20 strokes. Two Chrome clients confirmed identical shape IDs. Parent revocation, expired runs, sandbox denial and review isolation passed. This replaces the separate dispatch form and composer action.
+
+## 29. Agent-led swarm coordination (Partial)
+
+Last priority. Native child execution works. A test provider assigns the slots and verifies all returned IDs. Verify autonomous planning and visual review with a live coordinator, including a correction on the same board.
+
+## 30. Embedded boards in chat and dashboards (Partial)
+
+Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw the same two rectangles. The viewer could not draw. Dashboard passed in the plugin harness. Live dashboard and model invocation pending.
