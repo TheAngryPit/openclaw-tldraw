@@ -1,3 +1,4 @@
+import {choose} from './picker-fixture.mjs'
 import {writeFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
@@ -8,8 +9,7 @@ export async function run({a,b,plans,cli,env}){
  const log=(...args)=>console.log(new Date().toISOString(),...args)
  const pages=[a,b]
  await a.getByText('Agents · 1',{exact:true}).filter({visible:true}).first().click()
- const access=a.getByLabel('Board access for agent:main:main')
- await access.selectOption('full')
+ await choose(a,'Board access for agent:main:main','Full access')
  await a.getByText('Done',{exact:true}).filter({visible:true}).first().click()
  await a.getByText('Board + chat',{exact:true}).click()
  await a.getByText('Back to chat',{exact:true}).waitFor()

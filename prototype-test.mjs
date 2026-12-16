@@ -1,3 +1,4 @@
+import {choose} from './picker-fixture.mjs'
 import {annotation,setPlan} from './fixture.mjs'
 import assert from 'node:assert/strict'
 export async function run(a,b,shape,direct=false){
@@ -9,8 +10,7 @@ export async function run(a,b,shape,direct=false){
  await make.click()
  await a.getByText(/^Give This conversation/).waitFor()
  await a.getByLabel('This conversation',{exact:true}).click()
- const access=a.locator('select[aria-label^="Board access for "]').first()
- await access.selectOption('full')
+ await choose(a,'Board access for agent:main:main','Full access')
  await a.getByRole('button',{name:'Done',exact:true}).first().click()
  const actions=[]
  for(const [as,text,x] of [['cart','Cart',400],['paid','Confirmed',850]])

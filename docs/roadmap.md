@@ -52,7 +52,7 @@ Host palette, responsive controls and workspace recovery tested. Physical mobile
 
 ## 13. Independent participant permissions (Done)
 
-Chrome test with simulated profiles passed. Two editors delegated independently. Revoking one invitation left the other active. Revoking the second editor disconnected their agent. The same profile rejoined as a viewer and could neither edit nor delegate. Original goal: two independent accounts. External authentication remains an optional integration check.
+Chrome test with simulated profiles passed. Two editors delegated independently. Revoking one invitation left the other active. Revoking the second editor disconnected their agent. The same profile rejoined as a viewer and could neither edit nor delegate. The native dialog and pickers were exercised against a real test Gateway. Review allowed inspection and denied capture. Revocation denied inspection. Full access allowed editing and capture. Original goal: two independent accounts. External authentication remains an optional integration check.
 
 ## 14. Two agent turns on one board (Done)
 

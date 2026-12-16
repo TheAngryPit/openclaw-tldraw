@@ -1,3 +1,4 @@
+import {choose} from './picker-fixture.mjs'
 import {shape} from './draw-fixture.mjs'
 import {model,setPlan} from './fixture.mjs'
 await new Promise(resolve=>model.listen(31739,'127.0.0.1',resolve))
@@ -47,7 +48,37 @@ try {
    return p
  }
  const a=await open(), b=consumer?await browser.newPage({viewport:{width:1440,height:800}}):await open()
- if(consumer){
+ if(process.argv.includes('--controls')){
+   await a.bringToFront()
+   try{
+     await a.getByText('Agents · 0',{exact:true}).first().click()
+     await a.getByText('Allow notes for 15 minutes',{exact:true}).click()
+     await a.getByText('Temporary board access enabled.',{exact:true}).first().waitFor()
+     await a.screenshot({path:'proof/host-temporary.png'})
+     await a.getByText(/^Stop notes/).first().click()
+     await a.getByText('Temporary board access stopped.',{exact:true}).first().waitFor()
+     await a.getByLabel('This conversation',{exact:true}).click()
+     await choose(a,'Board access for agent:main:main','Review and comment')
+     await a.locator('openclaw-agent-select button:visible').first().click()
+     await a.screenshot({path:'proof/host-agent.png'})
+     await a.keyboard.press('Escape')
+     await a.locator('.oc-invite').getByText('Done',{exact:true}).click()
+     await a.getByText('Agents · 1',{exact:true}).first().click()
+     await a.locator('.oc-invite').getByLabel('This conversation',{exact:true}).click()
+     await a.getByText('Agents · 0',{exact:true}).first().waitFor()
+     await a.locator('.oc-invite').getByText('Done',{exact:true}).click()
+     await a.getByRole('button',{name:'Library',exact:true}).first().click()
+     await choose(a,'Template','Decision flow')
+     await a.getByLabel('Title',{exact:true}).fill('Decision map')
+     await a.screenshot({path:'proof/host-library.png'})
+     await a.getByRole('button',{name:'Create board',exact:true}).first().click()
+     await a.getByText('Decision',{exact:true}).first().waitFor({state:'attached'})
+     console.log('Native permissions, revocation and library passed')
+   }catch(error){
+     await a.screenshot({path:'proof/host-error.png'})
+     throw error
+   }
+ }else if(consumer){
    try{
      let duplicate=false
      b.on('console',m=>{if(/multiple (?:instances|copies).*tldraw|tldraw.*multiple (?:instances|copies)/i.test(m.text()))duplicate=true})
@@ -79,7 +110,7 @@ try {
    await input.fill('Which step should we start with?')
    await a.getByRole('button',{name:'Library',exact:true}).first().click()
    await a.getByLabel('Title',{exact:true}).fill('Decision map')
-   await a.getByLabel('Template',{exact:true}).selectOption('flow')
+   await choose(a,'Template','Decision flow')
    await a.getByRole('button',{name:'Create board',exact:true}).first().click()
    await a.getByText('Decision',{exact:true}).first().waitFor({state:'attached'})
    await a.getByRole('button',{name:'Fit board'}).first().click()
@@ -142,7 +173,7 @@ try {
    console.log('Restored independent version during simultaneous edit')
    await library(a)
    await name('Decision map')
-   await a.getByLabel('Template',{exact:true}).selectOption('flow')
+   await choose(a,'Template','Decision flow')
    await button(a,'Create board').click()
    await a.getByText('Decision',{exact:true}).first().waitFor({state:'attached'})
    await button(a,'Fit board').click()

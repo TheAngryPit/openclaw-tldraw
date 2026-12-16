@@ -1,6 +1,6 @@
 import {ComponentButtons} from './board-components'
 import type {Editor,TLRecord} from 'tldraw'
-import {createPortal} from 'react-dom'
+import {BoardDialog,Picker} from './host-controls'
 import {useRef,useState,useLayoutEffect} from 'react'
 import type {ControlUiHost} from 'openclaw/plugin-sdk/control-ui'
 
@@ -17,17 +17,7 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
    for(const record of Object.values(changes.removed))created.current.delete(record.id)
  },{source:'user',scope:'document'}),[editor])
  const trigger=useRef<HTMLButtonElement>(null)
- const anchor=useRef<HTMLSpanElement>(null)
- const [content]=useState(()=>document.createElement('div'))
  const [open,setOpen]=useState(false)
- useLayoutEffect(()=>{
-   if(!open)return
-   const modal=host.components.mountDialog(anchor.current!,{
-     label:'Board library',content,returnFocusTarget:trigger.current,
-     onCancel:()=>{setOpen(false)}
-   })
-   return ()=>modal.dispose()
- },[open,host,content])
  const [data,setData]=useState<Catalog>()
  const [error,setError]=useState('')
  const [title,setTitle]=useState('')
@@ -61,8 +51,8 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
    finally{setBusy(false)}
  }
  return <>
-  <span ref={anchor} style={{display:"contents"}}/><button ref={trigger} onClick={()=>{setOpen(true);setData(undefined);void run('list')}}>Library</button>
-  {open&&createPortal(<div className="oc-library">
+  <button ref={trigger} onClick={()=>{setOpen(true);setData(undefined);void run('list')}}>Library</button>
+  {open&&<BoardDialog host={host} label="Board library" trigger={trigger.current} close={()=>setOpen(false)}><div className="oc-library">
     <div><h2>Session boards</h2><button onClick={()=>setOpen(false)}>Close</button></div>
     {error&&<p role="alert">{error}</p>}
     {busy&&<p role="status">Working…</p>}
@@ -72,9 +62,8 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
       {!readOnly&&<fieldset disabled={busy}>
         <legend>New board or version</legend>
         <input aria-label="Title" maxLength={80} placeholder="Give it a name" value={title} onChange={e=>setTitle(e.target.value)}/>
-        <div><select aria-label="Template" value={template} onChange={e=>setTemplate(e.target.value)}>
-          <option value="blank">Blank</option><option value="checklist">Project checklist</option><option value="flow">Decision flow</option><option value="retro">Retrospective</option><option value="research">Research map</option>
-        </select><button className="oc-primary" disabled={!title.trim()} onClick={()=>run('new')}>Create board</button></div>
+        <div><Picker host={host} accessibleLabel="Template" value={template} disabled={busy} onSelect={setTemplate}
+          options={[{value:'blank',label:'Blank'},{value:'checklist',label:'Project checklist'},{value:'flow',label:'Decision flow'},{value:'retro',label:'Retrospective'},{value:'research',label:'Research map'}]}/><button className="oc-primary" disabled={!title.trim()} onClick={()=>run('new')}>Create board</button></div>
         <div><button disabled={!title.trim()} onClick={()=>run('duplicate')}>Duplicate current</button>
         <button disabled={!title.trim()} onClick={()=>run('save')}>Save version</button></div>
       </fieldset>}
@@ -83,6 +72,6 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
       {data.versions.map(v=><div key={v.id}><div>{v.name}<small>{new Date(v.created).toLocaleString()}</small></div>
         {!readOnly&&<button disabled={busy} onClick={()=>run('restore',v)}>{v.automatic?'Recover copy':'Restore copy'}</button>}</div>)}
     </>}
-  </div>,content)}
+  </div></BoardDialog>}
  </>
 }

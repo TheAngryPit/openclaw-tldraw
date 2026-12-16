@@ -1,3 +1,4 @@
+import {showConfirmation} from './host-controls'
 import {boardPattern} from './toolkit.mjs'
 import {navigationHistory} from './navigation'
 import {mediaStore} from './media-store'
@@ -94,7 +95,11 @@ function BoardComments({viewer,host,view}:{viewer:boolean,host:ControlUiHost,vie
       const delivery=await alerts
       if(delivery.includes('local'))results.push('Board mention only. Inbox unavailable for this recipient.')
       if(delivery.includes('failed'))results.push('Inbox delivery unconfirmed')
-      setNotice(results.join(' / '))
+      const message=results.join(' / ')
+      if(message&&results.every(result=>result.startsWith('Mention sent to '))){
+        setNotice('')
+        showConfirmation(host,message,setNotice)
+      }else setNotice(message)
     }catch{setNotice('Comment saved. Could not check agent access.')}
   }
   return <>

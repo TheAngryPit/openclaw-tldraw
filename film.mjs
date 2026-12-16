@@ -1,3 +1,4 @@
+import {choose} from './picker-fixture.mjs'
 import {ask} from './terra-ask.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
@@ -26,8 +27,8 @@ async function design(role,stage){
 export async function run({a,b,plans,cli,env}){
  const board=a.locator('.oc-board:visible').first()
  await board.getByText('Agents · 1',{exact:true}).click()
- await board.getByLabel('Board access for agent:main:main').selectOption('full')
- await board.getByText('Done',{exact:true}).click()
+ await choose(a,'Board access for agent:main:main','Full access')
+ await a.locator('.oc-invite').getByText('Done',{exact:true}).click()
  await a.mouse.move(1,1)
  await b.mouse.move(1,1)
  await board.screenshot({path:'proof/empty-film.png'})

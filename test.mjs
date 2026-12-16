@@ -120,7 +120,7 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       import plugin from '/index.js'
       import {mountBoard} from '/canvas.js'
       let panel, action, workspace, inline, widget
-      const host = {basePath:'',components:{mountDialog(anchor,{content}){
+      const host = {basePath:'',components:{mountSelectPicker(){return {update(){},dispose(){}}},mountDialog(anchor,{content}){
         document.body.append(content)
         return {dispose:()=>content.remove()}
       }},request:async (method,params)=>{
@@ -326,22 +326,6 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       const n=await shapes(b).count()
       console.log(kind,n)
       if(kind==='flow')assert.equal(await b.locator('.tl-shape[data-shape-type=arrow]').count(),1)
-      if(kind==='flow'){
-        const sent=[]
-        handlers.set('chat.send',({params,respond})=>{sent.push(params);respond(true,{})})
-        await a.keyboard.press('Control+a')
-        const attach=a.getByText('Workflow to chat',{exact:true})
-        await a.evaluate(()=>window.attachDraft('Other'))
-        await attach.click()
-        await a.getByText(/Open this board alongside/).waitFor({timeout:3000})
-        await a.evaluate(()=>window.attachDraft(location.pathname.slice(1)))
-        await attach.click()
-        const proposal=await a.evaluate(()=>window.proposal)
-        assert.ok(proposal.text.startsWith('Keep my draft'))
-        assert.ok(proposal.text.endsWith('1. "Plan"\n2. "Build" (after 1)'))
-        assert.equal(sent.length,0)
-        await a.locator('.tl-container').first().focus()
-      }
       await a.screenshot({path:'proof/mermaid-'+kind+'.png'})
       await a.keyboard.press('Control+z')
       await shapes(b).first().waitFor({state:'detached',timeout:4000})
@@ -365,6 +349,27 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       await shapes(a).first().waitFor({state:'detached',timeout:4000})
       await shapes(b).first().waitFor({state:'detached',timeout:4000})
     }
+    await paste('flowchart LR\nA[Plan] --> B[Build]')
+    await shapes(b).nth(3).waitFor({state:'attached'})
+    {
+      const sent=[]
+      handlers.set('chat.send',({params,respond})=>{sent.push(params);respond(true,{})})
+      await a.keyboard.press('Control+a')
+      const attach=a.getByText('Workflow to chat',{exact:true})
+      await a.evaluate(()=>window.attachDraft('Other'))
+      await attach.click()
+      await a.getByText(/Open this board alongside/).waitFor({timeout:3000})
+      await a.evaluate(()=>window.attachDraft(location.pathname.slice(1)))
+      await attach.click()
+      const proposal=await a.evaluate(()=>window.proposal)
+      assert.ok(proposal.text.startsWith('Keep my draft'))
+      assert.ok(proposal.text.endsWith('1. "Plan"\n2. "Build" (after 1)'))
+      assert.equal(sent.length,0)
+      await a.locator('.tl-container').first().focus()
+    }
+    await a.keyboard.press('Control+a')
+    await a.keyboard.press('Delete')
+    await shapes(b).first().waitFor({state:'detached'})
     await paste('flowchart LR\nA[Plan] --> B[Build]\nB --> A')
     await a.locator('.tl-shape[data-shape-type=arrow]').nth(1).waitFor({state:'attached'})
     await a.keyboard.press('Control+a')

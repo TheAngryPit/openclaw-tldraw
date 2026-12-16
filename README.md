@@ -49,6 +49,8 @@ For a dashboard, use the plugin widget kind `tldraw:canvas` with `boardId` set t
 
 ## Work with people and agents
 
+**Agents** opens the Control UI permissions dialog for this board. Filter by agent, check a conversation and choose its access level. Uncheck it to revoke. These grants apply to the board. They do not modify the person's Gateway role. See [Control UI integration](docs/control-ui.md) for SDK requirements and test coverage.
+
 Open **Agents** to grant drawing access. Ask an agent to change a shape someone else drew. Use the same board for follow-up edits. Revoke its access when finished.
 
 Read-only participants need a Gateway with [session read authority](https://github.com/openclaw/openclaw/pull/222619) and `plugins.entries.tldraw.config.viewerAccess` enabled. Keep it disabled on older Gateways. A viewer can still copy visible information.

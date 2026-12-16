@@ -1,3 +1,4 @@
+import {choose} from './picker-fixture.mjs'
 import {model,setPlan} from './fixture.mjs'
 await new Promise(resolve=>model.listen(31849,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
@@ -13,7 +14,7 @@ const token=randomBytes(32).toString('hex')
 const cfg=join(dir,'openclaw.json')
 writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31849/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{list:[{id:'main',default:true},{id:'scout'}],defaults:{model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
 const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
-const cli=join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
+const cli=process.env.TLDRAW_TEST_CLI||join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
 const child=spawn(process.execPath,[cli,'gateway','run','--port',String(port),'--bind','loopback'],{env,windowsHide:true})
 const log=()=>{}
 child.stdout.on('data',log);child.stderr.on('data',log)
@@ -79,14 +80,11 @@ try {
  await a.waitForTimeout(800)
  await a.screenshot({path:'proof/invite.png'})
  console.log('invite options',await a.locator('.oc-invite').innerText())
- await a.getByLabel('Filter by agent').selectOption('scout')
+ await choose(a,'Filter by agent','scout')
  await a.locator('.oc-invite label').filter({hasText:'scout'}).first().click()
  await a.getByText('Agents · 2').filter({visible:true}).first().waitFor()
  await a.waitForTimeout(500)
- const permissions=a.locator('.oc-invite select[aria-label^="Board access"]:visible')
- const scout=permissions.nth(1)
- await scout.selectOption('review')
- await scout.locator('option[value="review"]:checked').waitFor({state:'attached'})
+ await choose(a,'Board access for agent:scout:main','Review and comment')
  await a.locator('.oc-invite:visible').screenshot({path:'proof/review.png'})
  await invoke('scout',[{op:'inspect'}])
  await invoke('scout',[{op:'snapshot'}],true)
@@ -95,10 +93,7 @@ try {
  await invoke('scout',[{op:'inspect'}],true)
  await a.locator('.oc-invite label').filter({hasText:'scout'}).first().click()
  await a.getByText('Agents · 2',{exact:true}).filter({visible:true}).first().waitFor()
- for(const i of [0,1]){
-   await permissions.nth(i).selectOption('full')
-   await permissions.nth(i).locator('option[value="full"]:checked').waitFor({state:'attached'})
- }
+ for(const id of ['main','scout'])await choose(a,'Board access for agent:'+id+':main','Full access')
  await a.locator('.oc-invite:visible').screenshot({path:'proof/permissions.png'})
  await a.getByText('Done',{exact:true}).filter({visible:true}).first().click()
  async function invoke(id,actions,denied=false){

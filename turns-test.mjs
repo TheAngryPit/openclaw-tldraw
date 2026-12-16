@@ -1,3 +1,4 @@
+import {choose} from './picker-fixture.mjs'
 import {shape} from './draw-fixture.mjs'
 import {autoPrompt,showPrompt,model,plans,completed} from './fixture.mjs'
 import assert from 'node:assert/strict'
@@ -77,9 +78,7 @@ try {
    for(const [i,label] of labels.entries())await shape(board,'r',70,130+i*145,180,90,label)
    await board.getByText('Agents · 0').first().click()
    await board.getByLabel('This conversation',{exact:true}).filter({visible:true}).first().click()
-   const mode=board.getByLabel(/Board access for/).first()
-   await mode.selectOption('review')
-   await board.locator('select[aria-label^="Board access"]:enabled option[value="review"]:checked').waitFor({state:'attached'})
+   await choose(board,'Board access for agent:main:main','Review and comment')
    await board.getByText('Done',{exact:true}).filter({visible:true}).first().click()
    await board.getByRole('button',{name:'Point',exact:true}).click()
    const target=labels[Math.floor(Math.random()*2)]
@@ -192,14 +191,9 @@ try {
    const visible=label=>page.getByText(label,{exact:true}).filter({visible:true}).first()
    await visible('Agents · 0').click()
    if(other){
-     await page.getByLabel('Filter by agent').selectOption('scout')
+     await choose(page,'Filter by agent','scout')
      await page.locator('.oc-invite label').filter({hasText:'scout'}).first().click()
-     await page.getByLabel('Board access for agent:scout:main').selectOption('full')
-     await page.getByLabel('Board access for agent:scout:main').evaluate(el=>new Promise(resolve=>{
-       if(!el.disabled)return resolve()
-       const observer=new MutationObserver(()=>{if(!el.disabled){observer.disconnect();resolve()}})
-       observer.observe(el,{attributes:true})
-     }))
+     await choose(page,'Board access for agent:scout:main','Full access')
    }else await page.getByLabel('This conversation',{exact:true}).click()
    await visible('Agents · 1').waitFor()
    await visible('Done').click()
@@ -208,21 +202,15 @@ try {
    const board=a.locator('.oc-board:visible').first()
    await board.getByText('Agents · 0',{exact:true}).click()
    for(const role of team){
-     if(role==='main')await board.getByLabel('This conversation',{exact:true}).click()
+     if(role==='main')await a.getByLabel('This conversation',{exact:true}).click()
      else{
-       await board.getByLabel('Filter by agent').selectOption(role)
-       await board.locator('.oc-invite label').filter({hasText:role}).first().click()
+       await choose(a,'Filter by agent',role)
+       await a.locator('.oc-invite label').filter({hasText:role}).first().click()
      }
-     const select=board.getByLabel('Board access for agent:'+role+':main')
-     await select.selectOption('full')
-     await select.evaluate(el=>new Promise(resolve=>{
-       if(!el.disabled)return resolve()
-       const observer=new MutationObserver(()=>{if(!el.disabled){observer.disconnect();resolve()}})
-       observer.observe(el,{attributes:true})
-     }))
+     await choose(a,'Board access for agent:'+role+':main','Full access')
      console.log('Invited',role)
    }
-   await board.getByText('Done',{exact:true}).click()
+   await a.locator('.oc-invite').getByText('Done',{exact:true}).click()
    await board.getByText('Agents · '+team.length,{exact:true}).waitFor()
    const {run}=await import(native?'./native-team.mjs':'./ten.mjs')
    await run({a,b,plans,cli,env,roles:team})

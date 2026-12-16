@@ -8,7 +8,7 @@
   --surface:var(--bg-elevated,Canvas);
   --quiet:var(--muted-strong,var(--muted,GrayText));
 }
-.oc-board>header,.oc-tools,.oc-board nav[aria-label="Board actions"],.oc-library>div,.oc-library fieldset div,.oc-hosted>header {
+.oc-board>header,.oc-tools,.oc-board nav[aria-label="Board actions"],.oc-library>div,.oc-library fieldset>div,.oc-hosted>header {
   display:flex; align-items:center; flex-wrap:wrap; gap:6px;
 }
 .oc-board>header,.oc-tools {padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel,Canvas)}
@@ -17,14 +17,14 @@
 .oc-board>header span[data-live] {font-size:12px;color:var(--quiet);display:inline-flex;align-items:center;gap:6px}
 .oc-board>header span[data-live]:before {content:'';width:7px;height:7px;border-radius:50%;background:var(--warn,currentColor)}
 .oc-board>header span[data-live=true]:before {background:var(--ok,green)}
-:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :is(button,input:not([type=checkbox]),select) {
+:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :is(button:not(.oc-picker *),input:not([type=checkbox])) {
   font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line);
   border-radius:var(--radius-md,8px); padding:5px 10px; min-height:32px; max-width:100%;
   box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere;
 }
-:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) button:enabled:hover {background:var(--bg-hover,ButtonFace);border-color:var(--border-hover,ButtonBorder)}
+:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) button:not(.oc-picker *):enabled:hover {background:var(--bg-hover,ButtonFace);border-color:var(--border-hover,ButtonBorder)}
 :is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :focus-visible {outline:2px solid var(--accent,Highlight);outline-offset:2px}
-:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) button:disabled {opacity:.55;cursor:default}
+:is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) button:not(.oc-picker *):disabled {opacity:.55;cursor:default}
 :is(.oc-library,.oc-hosted form) :is(.oc-primary,button[type=submit]):enabled,.oc-hosted form button:first-of-type:enabled {
   background:var(--accent,Highlight);color:var(--accent-foreground,HighlightText);border-color:transparent
 }
@@ -53,21 +53,22 @@
   --tl-color-danger:var(--danger,CanvasText);
   --tl-color-success:var(--ok,CanvasText);
 }
-.oc-invite{max-height:80dvh;overflow:auto;padding:20px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-lg,14px);background:var(--surface);color:inherit;box-shadow:var(--shadow-lg);font:inherit;overflow-wrap:anywhere}
-.oc-invite{z-index:500;position:absolute;top:100%;right:8px;width:min(350px,95%);max-height:60cqh}
+
+
 .oc-tools{position:relative;z-index:501}
 .oc-invite label{display:flex;align-items:center;gap:8px;margin:12px 0}
-.oc-invite button,.oc-invite select{display:block;width:100%;margin-block:6px}
+.oc-picker{display:block;min-width:0}
+.oc-invite>button,.oc-invite .oc-picker{display:block;width:100%;margin-block:6px}
 .oc-invite hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .oc-library{--line:var(--border,ButtonBorder);--surface:var(--bg-elevated,Canvas);--quiet:var(--muted-strong,var(--muted,GrayText));font:14px/1.45 var(--font-body,system-ui);color:var(--text,CanvasText);padding:16px;box-sizing:border-box;overflow-wrap:anywhere;max-height:80dvh;overflow:auto}
 .oc-avatar{display:grid;place-items:center;overflow:hidden;width:24px;height:24px;border-radius:50%} .oc-avatar>*{max-width:100%;max-height:100%}
 .oc-library h2,.oc-library h3,.oc-library legend{margin:0;font-size:14px;font-weight:600}
 .oc-library h2{font-size:18px}
-.oc-library>div,.oc-library fieldset div{justify-content:space-between;margin:8px 0}
+.oc-library>div,.oc-library fieldset>div{justify-content:space-between;margin:8px 0}
 .oc-library section{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto;margin:12px 0}
 .oc-library fieldset{margin:16px 0;border:1px solid var(--line);padding:12px;border-radius:var(--radius-lg,12px);min-width:0}
-.oc-library fieldset div>*{flex:1 1 auto}
-:is(.oc-library,.oc-hosted form) input:not([type=checkbox]){width:100%;cursor:text}
+.oc-library fieldset>div>*{flex:1 1 auto}
+:is(.oc-library,.oc-hosted form) input:not([type=checkbox],.oc-picker *){width:100%;cursor:text}
 .oc-library p,.oc-library small,.oc-invite p,.oc-presence small{display:block;color:var(--quiet);margin:4px 0 10px}
 .oc-board [role=alert]{color:var(--danger,CanvasText)}
 .oc-avatar:empty::before{content:attr(data-initial);color:white;font:bold 12px system-ui}
@@ -94,7 +95,7 @@
   .oc-board>header nav[aria-label="Board actions"] button[title]{display:grid;place-items:center}
 }
 @media (pointer:coarse),(max-width:700px){
-  :is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :is(button,select,input:not([type=checkbox])){min-height:44px;min-width:44px}
+  :is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :is(button:not(.oc-picker *),input:not([type=checkbox])){min-height:44px;min-width:44px}
   .oc-library{padding:14px}
 }
 
