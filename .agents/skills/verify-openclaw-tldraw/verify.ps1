@@ -1,4 +1,4 @@
-param([switch]$Doctor,[switch]$Candidate,[switch]$Settings)
+param([switch]$Doctor,[switch]$Current,[switch]$Candidate,[switch]$Settings)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../../..").Path
 Set-Location $root
@@ -13,10 +13,21 @@ if($LASTEXITCODE){throw 'Harness syntax'}
 node -e "require('node:sqlite');require('playwright');console.log(process.version,require(process.env.APPDATA+'/npm/node_modules/openclaw/package.json').version)"
 if($LASTEXITCODE){throw 'Missing lab dependencies'}
 if(!(Test-Path "$env:ProgramFiles/Google/Chrome/Application/chrome.exe")){throw 'Chrome required'}
+if($Settings){
+  node --check "$PSScriptRoot/settings.mjs"
+  if($LASTEXITCODE){throw 'Settings harness syntax'}
+}
+if($Current){
+  if($Candidate -or !$Settings){throw 'Use -Current with -Settings only'}
+  foreach($file in 'package.json','server.cjs','worker.js','dist/control-ui/index.js','openclaw.plugin.json'){
+    Get-Item -LiteralPath "$root/release/$file"|Out-Null
+  }
+  $env:TLDRAW_VERIFY_CURRENT='1'
+}else{$env:TLDRAW_VERIFY_CURRENT='0'}
 if($Candidate){
   $asset='openclaw-tldraw-0.10.2.tgz'
   $sha=(Get-FileHash "$root/$asset").Hash
-}else{
+}elseif(!$Current){
 $repo='TheAngryPit/openclaw-tldraw'
 if((gh api "repos/$repo" --jq .visibility) -ne 'private'){throw 'Check private access'}
 $asset='openclaw-tldraw-0.9.0.tgz'
@@ -29,7 +40,12 @@ New-Item -ItemType Directory -Path "$run/scratch"|Out-Null
 Write-Output $run
 Set-Location "$run/scratch"
 try {
-  if($Candidate){Copy-Item "$root/$asset" .}else{gh release download v0.9.0 -R $repo -p $asset}
+  if($Current){
+    $asset=npm.cmd pack "$root/release" --ignore-scripts --silent --offline
+    if($LASTEXITCODE -or $asset -notmatch '^openclaw-tldraw-[0-9.]+\.tgz$'){throw 'Local pack failed'}
+    $sha=(Get-FileHash -LiteralPath $asset).Hash
+    Get-FileHash "$root/release/server.cjs","$root/release/dist/control-ui/index.js"|Select-Object Hash,Path|ConvertTo-Json > "$run/current.json"
+  }elseif($Candidate){Copy-Item "$root/$asset" .}else{gh release download v0.9.0 -R $repo -p $asset}
   if($LASTEXITCODE -or (Get-FileHash $asset).Hash -ne $sha){throw 'Archive mismatch'}
   $sha|Set-Content "$run/hash.txt"
   tar.exe -xf $asset
@@ -48,12 +64,13 @@ try {
   $code|Set-Content exit.txt
   Get-Content stdout.log
   if($code){throw 'UI failed. Inspect private stderr locally.'}
+  if($Current -and (Get-Item 'proof/thread.png').Length -lt 1000){throw 'Missing thread proof'}
   foreach($file in 'one','two','three','native','library','library-flow','library-chat'){
     if((Get-Item "proof/$file.png").Length -lt 1000){throw "Missing $file"}
   }
   $db=@(Get-ChildItem scratch -Filter library.sqlite -Recurse)
   if($db.Count -ne 1){throw 'Expected one new catalog'}
-  node -e "const db=new (require('node:sqlite').DatabaseSync)(process.argv[1],{readOnly:true});const list=t=>db.prepare('SELECT name FROM '+t+' ORDER BY name').all().map(r=>r.name);const names=list('boards'),versions=list('versions');console.log(JSON.stringify({names,versions}));require('node:assert/strict').deepEqual([names,versions],[['Decision map','Restored · Initial sketch','Second map'],['Initial sketch']]);db.close()" $db[0].FullName >catalog.json
+  node -e "const db=new (require('node:sqlite').DatabaseSync)(process.argv[1],{readOnly:true});const list=t=>db.prepare('SELECT name FROM '+t+' ORDER BY name').all().map(r=>r.name);const names=list('boards'),versions=list('versions');console.log(JSON.stringify({names,versions}));require('node:assert/strict').deepEqual([names,versions],[['Decision map',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Restored · Automatic snapshot']:[]),'Restored · Initial sketch',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Restored · Media']:[]),'Second map'],['Initial sketch',...(process.env.TLDRAW_VERIFY_CURRENT==='1'?['Media']:[])]]);db.close()" $db[0].FullName >catalog.json
   if($LASTEXITCODE){throw 'Catalog mismatch'}
   Get-Content catalog.json
 } finally {

@@ -50,7 +50,70 @@ try {
    await a.getByRole('button',{name:'Open file',exact:true}).click()
    const src=await a.locator('.oc-hosted iframe').getAttribute('src')
    if(src!=='https://www.tldraw.com/'+path+'/test-proof-98a71')throw Error('wrong link')
+   const guide=a.locator('.oc-login-tip')
+   await guide.locator('summary').click()
+   await guide.getByText(path==='f'?'Anyone with the link':/original editable file/).waitFor()
+   if(path==='f')await guide.screenshot({path:'proof/hosted-sharing.png'})
+   await guide.locator('summary').click()
    await a.getByText('Switch file',{exact:true}).click()
+ }
+ for(const target of ['pPage2','sOne.Two','v-50.10.900.600.Page2']){
+   await a.locator('input[name=file]').fill('https://tldraw.com/f/test-proof-98a71?ignored=1&d='+target+'#ignored')
+   await a.getByRole('button',{name:'Open file',exact:true}).click()
+   const expected='https://www.tldraw.com/f/test-proof-98a71?d='+target
+   if(await a.locator('.oc-hosted iframe').getAttribute('src')!==expected)throw Error('Missing canvas location')
+   if(await a.getByRole('link',{name:/Open in tab/}).getAttribute('href')!==expected)throw Error('Wrong tab location')
+   await a.getByText('Switch file',{exact:true}).click()
+ }
+ await a.locator('input[name=file]').fill('https://tldraw.com/f/test-proof-98a71?d=v0.0.0.0')
+ await a.getByRole('button',{name:'Open file',exact:true}).click()
+ await a.getByText(/Invalid canvas location/).waitFor()
+ console.log('Page, selection, viewport and invalid location passed')
+ if(process.env.TLDRAW_EMPTY_TEST_FILE){
+   const url=process.env.TLDRAW_EMPTY_TEST_FILE
+   if(!/^https:\/\/www\.tldraw\.com\/f\/[\w-]+$/.test(url))throw Error('Use an empty test file')
+   await a.locator('input[name=file]').fill(url)
+   await a.getByRole('button',{name:'Open file',exact:true}).click()
+   const frame=a.frameLocator('.oc-hosted iframe')
+   const peer=await browser.newPage()
+   await peer.goto(url,{waitUntil:'domcontentloaded'})
+   for(const surface of [frame,peer]){
+     await surface.locator('.tl-canvas').first().waitFor()
+     await surface.getByText('Opt out',{exact:true}).click({timeout:3000}).catch(()=>{})
+     const marker=process.env.TLDRAW_CODEX_MARKER
+     if(marker){
+       if(!/^shape:[a-zA-Z0-9_-]+$/.test(marker))throw Error('Invalid marker')
+       await surface.locator('[data-shape-id="'+marker+'"]').first().waitFor({timeout:15000})
+       console.log('Codex marker verified on',surface===peer?'browser':'OpenClaw')
+     }
+     if(await surface.locator('.tl-shape').count()!==(marker?1:0))throw Error('Unexpected shape in test file')
+   }
+   for(const [sender,recipient,page] of [[peer,frame,peer],[frame,peer,a]]){
+     await page.bringToFront()
+     const canvas=sender.locator('.tl-canvas').first()
+     const box=await canvas.boundingBox()
+     await canvas.click({position:{x:310,y:220}})
+     await page.keyboard.press('r')
+     await page.mouse.move(box.x+310,box.y+220)
+     await page.mouse.down()
+     await page.mouse.move(box.x+440,box.y+315,{steps:10})
+     await page.mouse.up()
+     const shape=sender.locator('.tl-shape[data-shape-type=geo]').filter({visible:true}).and(sender.locator(':not([data-shape-id="'+(process.env.TLDRAW_CODEX_MARKER||'')+'"])')).first()
+     await shape.waitFor({timeout:5000})
+     const id=await shape.getAttribute('data-shape-id')
+     const remote=recipient.locator('[data-shape-id="'+id+'"]').first()
+     try{
+       await remote.waitFor({timeout:10000})
+       console.log('Same rectangle observed on',sender===peer?'OpenClaw':'independent browser')
+     }finally{
+       await page.keyboard.press('Control+z')
+       await shape.waitFor({state:'detached',timeout:5000})
+     }
+     await remote.waitFor({state:'detached',timeout:5000})
+   }
+   await peer.close()
+   await a.getByText('Switch file',{exact:true}).click()
+   console.log('Both temporary shapes removed')
  }
  await a.getByRole('button',{name:'Open tldraw.com',exact:true}).click()
  const f=a.frameLocator('.oc-hosted iframe')

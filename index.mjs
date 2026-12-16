@@ -1,3 +1,4 @@
+import {createUserId,createTLSchema,commentSchemaRecords} from '@tldraw/tlschema'
 import {library} from './library.mjs'
 import { collaboration } from './agents.mjs'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -11,6 +12,20 @@ export default {
   id: 'tldraw',
   name: 'tldraw',
   register(api) {
+    api.session?.controls?.registerControlUiDescriptor?.({
+      id:'canvas',surface:'widget',label:'Whiteboard',requiredScopes:['operator.read']
+    })
+    if(typeof api.inlineView==='function')api.session?.controls?.registerControlUiDescriptor?.({
+      id:'board',surface:'inline',label:'Whiteboard',version:1,requiredScopes:['operator.read']
+    })
+    if(typeof api.inlineView==='function')api.registerTool({
+      name:'whiteboard_show',label:'Show session whiteboard',
+      description:'Show the live whiteboard in this chat when requested. Omit boardId for the main board. This grants no agent drawing access.',
+      parameters:{type:'object',additionalProperties:false,properties:{boardId:{type:'string',pattern:'^(main|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$'}}},
+      async execute(_id,{boardId='main'}){
+        return api.inlineView('board',{boardId},{version:1,summary:'Session whiteboard. Open Whiteboard in the conversation to view it.'})
+      }
+    })
     const {views,detach,background}=collaboration(api)
     const rooms = new Map()
     const tickets = new Map()
@@ -21,23 +36,53 @@ export default {
       const current = rooms.get(key)
       if (!current) return
       rooms.delete(key)
+      clearInterval(current.timer)
+      current.save?.()
       current.room.close()
+      current.storage.pruneTombstones.flush()
       current.db.close()
     }
 
-    function getRoom(key) {
+    function updateParticipants(room){
+      const live=new Set(room.getSessions().filter(s=>s.isConnected).map(s=>s.sessionId))
+      const members=new Map()
+      for(const view of views.values()){
+        if(view.room!==room||!live.has(view.socketId)||view.grant.signal.aborted)continue
+        const {id,name,color}=view.person
+        members.set(id+':'+view.readOnly,{id,name,color,readOnly:view.readOnly})
+      }
+      const message={kind:'participants',members:[...members.values()]}
+      for(const id of live)room.sendCustomMessage(id,message)
+    }
+
+    function getRoom(key,entry) {
       if (rooms.has(key)) return rooms.get(key).room
       mkdirSync(directory, { recursive: true, mode: 0o700 })
       const db = new DatabaseSync(join(directory, key + '.sqlite'))
       try {
         const storage = new SQLiteSyncStorage({ sql: new NodeSqliteWrapper(db) })
         const room = new TLSocketRoom({
-          storage,
+          storage,schema:createTLSchema({records:commentSchemaRecords}),
+          onSessionConnected:updateParticipants,
           onSessionRemoved(instance, { numSessionsRemaining }) {
             if (!numSessionsRemaining && !background.has(key) && rooms.get(key)?.room === instance) closeRoom(key)
           },
         })
-        rooms.set(key, { room, db })
+        const current={room,db,storage}
+        if(entry){
+          let clock=room.getCurrentDocumentClock()
+          current.save=()=>{
+            try{
+              const next=room.getCurrentDocumentClock()
+              if(next===clock)return
+              if(!catalog.checkpoint(entry.scope,entry.board,room))
+                api.logger?.warn('Automatic board snapshot exceeds the 32 MiB history budget.')
+              clock=next
+            }catch{api.logger?.warn('Automatic board snapshot failed.')}
+          }
+          current.timer=setInterval(current.save,5*60*1000).unref()
+        }
+        rooms.set(key,current)
         return room
       } catch (error) {
         db.close()
@@ -50,17 +95,17 @@ export default {
       start(ctx) { directory = join(ctx.stateDir, 'tldraw');catalog=library(directory,getRoom,closeRoom) },
       stop() {
         directory = undefined
-        catalog?.close()
-        catalog=undefined
         for(const lease of background.values()) lease.stop()
         for(const view of views.keys()) detach(view)
         for (const ticket of tickets.values()) ticket.cancel()
         for (const client of sockets.clients) client.terminate()
         for (const key of rooms.keys()) closeRoom(key)
+        catalog?.close()
+        catalog=undefined
       },
     })
 
-    function manage(write){
+    function manage(write,media=false){
       return ({params,client,sessionAccessAuthority:access,respond})=>{
         const view=views.get(params.view)
         const deny=()=>respond(false,undefined,{code:'FORBIDDEN',message:'Check board access and reopen the library.'})
@@ -68,6 +113,15 @@ export default {
            boardKey(access.target)!==view.scope||(write&&view.readOnly))return deny()
         access.assertCurrent()
         view.grant.assertCurrent()
+        if(media){
+          try{return respond(true,catalog.media(view.scope,params,write))}
+          catch{return deny()}
+        }
+        if(params.action==='list' && params.created!==undefined){
+          if(!Array.isArray(params.created)||params.created.length>100||
+            params.created.some(id=>typeof id!=='string'||!/^(shape|comment):/.test(id)))return deny()
+          if(params.created.some(id=>!view.room.getRecord(id)))return respond(true,{pending:true})
+        }
         if(params.action==='list')return respond(true,catalog.list(view.scope,view.board))
         if(!write)return deny()
         let result
@@ -76,6 +130,10 @@ export default {
         respond(true,result)
       }
     }
+    api.registerGatewayMethod('tldraw.media.put',manage(true,true),{scope:'operator.write',sessionAccess:{mode:'write',allowOwnSessionScope:true}})
+    api.registerGatewayMethod('tldraw.media.get',manage(false,true),api.pluginConfig?.viewerAccess
+      ? {scope:'operator.sessions.read',sessionAccess:{mode:'read'}}
+      : {scope:'operator.write',sessionAccess:{mode:'write',allowOwnSessionScope:true}})
     api.registerGatewayMethod('tldraw.library',manage(true),{scope:'operator.write',sessionAccess:{mode:'write',allowOwnSessionScope:true}})
     if(api.pluginConfig?.viewerAccess)api.registerGatewayMethod('tldraw.browse',manage(false),{scope:'operator.sessions.read',sessionAccess:{mode:'read'}})
 
@@ -114,6 +172,31 @@ export default {
       respond(true,{until})
     },{scope:'operator.write',sessionAccess:{mode:'write',requiredTool:'whiteboard_draw'}})
 
+    api.registerGatewayMethod('tldraw.notify',async ({params,client,respond})=>{
+      const view=views.get(params.view)
+      const deny=()=>respond(false,undefined,{code:'FORBIDDEN',message:'Check board access.'})
+      if(!view||view.readOnly||!client?.connId||client.connId!==view.conn||
+        typeof params.id!=='string'||!/^comment:[a-zA-Z0-9_-]+$/.test(params.id))return deny()
+      view.grant.assertCurrent()
+      if(!view.profileId||!api.runtime?.gateway?.notifyPage)return respond(true,{local:true})
+      const comment=view.room.getRecord(params.id)
+      if(!comment)return respond(true,{pending:true})
+      if(comment.typeName!=='comment'||comment.authorId!==createUserId(view.participant)||
+        !hasTag(comment.body,params.recipient))return deny()
+      const peer=[...views.values()].find(v=>v.room===view.room&&v.profileId&&createUserId(v.participant)===params.recipient)
+      if(!peer||peer.profileId===view.profileId)return respond(true,{local:true})
+      peer.grant.assertCurrent()
+      const idempotencyKey=createHash('sha256').update(JSON.stringify([view.key,comment.id,peer.profileId])).digest('hex')
+      try{
+        await api.runtime.gateway.notifyPage({sessionKey:view.sessionKey,profileId:peer.profileId,idempotencyKey,
+          page:{id:'workspace',params:{board:view.sessionKey,boardId:view.board,comment:comment.id}}})
+        respond(true,{sent:true})
+      }catch{respond(true,{failed:true})}
+    },{scope:'operator.write'})
+    function hasTag(node,id){
+      if(!node||typeof node!=='object')return false
+      return node.type==='mention'?node.attrs?.id===id:Array.isArray(node.content)&&node.content.some(child=>hasTag(child,id))
+    }
     function boardKey({agentId,sessionKey,sessionId}){
       return createHash('sha256').update(JSON.stringify([agentId,sessionKey,sessionId])).digest('hex')
     }
@@ -142,8 +225,8 @@ export default {
         : client?.authenticatedUserId ? ['user',client.authenticatedUserId]
         : client?.usesSharedGatewayAuth ? ['shared',view] : ['connection',view]
       const id=createHash("sha256").update(JSON.stringify([key,identity])).digest("hex").slice(0,20)
-      const person={id,name:profile?.displayName || (identity[0]==="shared" ? "Shared owner" : (identity[0]==="connection" ? "Guest " : "Member ")+id.slice(0,4)),color:"#"+id.slice(0,6)}
-      tickets.set(ticket, { scope,board,key, readOnly, grant, cancel, view, participant:id, conn:client?.connId })
+      const person={id,name:(profile?.profileId && profile.displayName) || (identity[0]==="shared" ? "Shared access "+id.slice(0,4) : (identity[0]==="connection" ? "Guest " : "Member ")+id.slice(0,4)),color:"#"+id.slice(0,6)}
+      tickets.set(ticket, { scope,board,key, readOnly, grant, cancel, view, profileId:profile?.profileId, sessionKey:access.target.sessionKey,person,participant:id, conn:client?.connId })
       grant.signal.addEventListener('abort', cancel, { once: true })
       const lease=background.get(key)
       const until=!readOnly && lease && lease.conn===client?.connId ? lease.until : 0
@@ -177,7 +260,11 @@ export default {
         const revoke = () => socket.destroy()
         grant.signal.addEventListener('abort', revoke, { once: true })
         socket.once('close', () => {
+          const leaving=views.get(view)
           detach(view)
+          if(leaving && rooms.get(key)?.room===leaving.room)updateParticipants(leaving.room)
+          if(leaving && !leaving.readOnly && !Array.from(views.values()).some(v=>v.key===key && !v.readOnly))
+            rooms.get(key)?.save?.()
           grant.signal.removeEventListener('abort', revoke)
           grant.release()
         })
@@ -185,9 +272,9 @@ export default {
           grant.assertCurrent()
           sockets.handleUpgrade(req, socket, head, client => {
             client.on('error', () => client.terminate())
-            const room=getRoom(key)
+            const room=getRoom(key,{scope:entry.scope,board:entry.board})
             const socketId=randomUUID()
-            views.set(view,{scope:entry.scope,board:entry.board,key,readOnly:entry.readOnly,room,grant,conn,socketId,participant:entry.participant,invites:new Map()})
+            views.set(view,{scope:entry.scope,board:entry.board,key,readOnly:entry.readOnly,room,grant,conn,socketId,person:entry.person,profileId:entry.profileId,sessionKey:entry.sessionKey,participant:entry.participant,invites:new Map()})
             room.handleSocketConnect({ sessionId: socketId, socket: client, isReadonly:entry.readOnly, objectAccess:entry.readOnly?'read':'write' })
           })
         } catch { revoke() }

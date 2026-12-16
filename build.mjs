@@ -1,3 +1,4 @@
+import {gzipSync} from 'node:zlib'
 import { build } from 'esbuild'
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
@@ -5,11 +6,17 @@ import { basename } from 'node:path'
 const fonts = 'node_modules/@tldraw/assets/fonts'
 const options = {
   entryPoints: { index:'panel.tsx', resources:'assets.ts', fonts:'split-fonts' },
-  outdir:'dist/control-ui', splitting:true, bundle:true, write:false,
+  outdir:'dist/control-ui', chunkNames:'chunk-[hash]', splitting:true, bundle:true, write:false,
   format:'esm', minify:true, jsx:'automatic', target:'es2022',
   define: { 'process.env.NODE_ENV': '"production"' },
   loader: { '.png':'dataurl', '.woff2':'dataurl' },
   plugins: [{ name:'local-assets', setup(builder) {
+    builder.onResolve({filter:/mermaid\.core\/.*\.mjs$/},args=>{
+      if(args.kind==='dynamic-import' && args.importer.endsWith('mermaid.core.mjs') &&
+        !/\/(flowDiagram|stateDiagram|sequenceDiagram|mindmap-definition)-/.test(args.path))
+        return {path:'unsupported',namespace:'unused-diagrams'}
+    })
+    builder.onLoad({filter:/.*/,namespace:'unused-diagrams'},()=>({contents:'export const diagram=undefined'}))
     builder.onResolve({filter:/^split-fonts$/},()=>({path:'fonts', namespace:'local'}))
     builder.onLoad({filter:/.*/,namespace:'local'},async()=>({
       resolveDir:process.cwd(),
@@ -20,7 +27,9 @@ const options = {
       contents:'export default "data:image/svg+xml;base64,'+(await readFile(path)).toString('base64')+'"'
     }))
     builder.onLoad({filter:/translations[\\/].*\.json$/},async ({path})=>({
-      contents:await readFile(path),loader:'dataurl'
+      contents:`import {gunzipSync,strFromU8} from 'fflate'
+      const bytes=Uint8Array.from(atob("${gzipSync(await readFile(path)).toString('base64')}"),c=>c.charCodeAt(0))
+      export default 'data:application/json;charset=utf-8,'+encodeURIComponent(strFromU8(gunzipSync(bytes)))`,loader:'js'
     }))
   }}],
 }
@@ -28,7 +37,8 @@ const result=await build(options)
 await build({...options,entryPoints:['worker.tsx'],outdir:'release',format:'iife',splitting:false,write:true})
 const files = result.outputFiles.filter(f=>!['resources.js','fonts.js'].includes(basename(f.path)))
 if(files.some(f=>f.contents.length>4194304)||files.reduce((n,f)=>n+f.contents.length,0)>8388608)
-  throw Error('OpenClaw native module size exceeded')
+  throw Error('OpenClaw native module size exceeded: '+files.reduce((n,f)=>n+f.contents.length,0))
+console.log('Native UI bytes',files.reduce((n,f)=>n+f.contents.length,0))
 await mkdir('dist/control-ui',{recursive:true})
 for (const f of files) await writeFile(f.path,f.contents)
 await build({entryPoints:['index.mjs'],platform:'node',format:'cjs',define:{'import.meta.url':'undefined'},external:['openclaw/plugin-sdk/*'],bundle:true,outfile:'dist/server.cjs'})

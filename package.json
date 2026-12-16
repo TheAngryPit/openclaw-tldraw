@@ -11,14 +11,17 @@
   "type": "module",
   "dependencies": {
     "@tldraw/assets": "5.7.0",
+    "@tldraw/commenting": "5.7.0",
+    "@tldraw/mermaid": "5.7.0",
     "@tldraw/sync": "5.7.0",
     "@tldraw/sync-core": "5.7.0",
+    "@tldraw/tlschema": "5.7.0",
+    "@tldraw/utils": "5.7.0",
+    "fflate": "0.8.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tldraw": "5.7.0",
-    "ws": "8.23.2",
-    "@tldraw/tlschema": "5.7.0",
-    "@tldraw/utils": "5.7.0"
+    "ws": "8.23.2"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

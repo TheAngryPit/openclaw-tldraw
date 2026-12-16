@@ -29,7 +29,13 @@ test('Gateway profiles unify login methods within one board only',t=>{
   assert.ok(!JSON.stringify(first).includes(profile.profileId))
   assert.notEqual(first.id,person({authenticatedUserProfile:profile},'other').id)
   assert.notEqual(first.id,person({authenticatedUserId:profile.profileId}).id)
-  assert.equal(person({usesSharedGatewayAuth:true}).name,'Shared owner')
+  const shared=person({usesSharedGatewayAuth:true})
+  assert.equal(shared.name,'Shared access '+shared.id.slice(0,4))
+  assert.notEqual(shared.id,person({usesSharedGatewayAuth:true}).id)
+  const user={authenticatedUserId:'id-one'}
+  assert.equal(person(user).id,person(user).id)
+  assert.notEqual(person(user).id,person(user,'other').id)
+  assert.match(person({authenticatedUserProfile:{displayName:'Owner'}}).name,/^Guest /)
   assert.notEqual(person({}).id,person({}).id)
 })
 
@@ -70,13 +76,13 @@ test('delegation enforces method boundaries and revokes an outstanding claim',as
   }
 })
 
-test('overlapping edits fail while unrelated records and inspectors remain available',async()=>{
+test('overlapping edits proceed independently even if one fails',async()=>{
   const {coordinate}=await import('./coordinate.mjs')
   const peers=[]
   const room={getSessions:()=>[{sessionId:'viewer',isConnected:true}],sendCustomMessage:(_,msg)=>peers.push(msg)}
   const pending=Promise.withResolvers()
   const first=coordinate(room,'main',[{op:'move',ids:['a','b']}],()=>pending.promise)
-  await assert.rejects(coordinate(room,'scout',[{op:'update',id:'b'}],()=>assert.fail()),/Another agent/)
+  await coordinate(room,'scout',[{op:'update',id:'b'}],()=>true)
   await coordinate(room,'scout',[{op:'update',id:'c'}],()=>true)
   await coordinate(room,'scout',[{op:'inspect',ids:['b']}],()=>true)
   pending.reject(Error('cancelled'))
@@ -118,4 +124,95 @@ test('saved versions cannot be restored across sessions or boards, including aft
     assert.throws(()=>db.change(view,{action:'new',name:'Invalid',template:'constructor'}))
     assert.equal(db.list('b','main').boards.length,1)
   }finally{db.close()}
+})
+
+test('page changes and creations reach the editor in either order',async()=>{
+  const {coordinate}=await import('./coordinate.mjs')
+  const room={}
+  for(const [first,second] of [['geo','switchPage'],['page','note']]){
+    const pending=Promise.withResolvers()
+    const active=coordinate(room,'one',[{op:first}],()=>pending.promise)
+    await coordinate(room,'two',[{op:second}],()=>true)
+    await coordinate(room,'reader',[{op:'inspect'}],()=>true)
+    pending.resolve()
+    await active
+    await coordinate(room,'two',[{op:second}],()=>true)
+  }
+})
+
+test('automatic history evicts only old automatic copies and enforces board ownership',async()=>{
+  const {library}=await import('./library.mjs')
+  const dir=mkdtempSync(join(tmpdir(),'library-test-'))
+  let revision=0,copy
+  const room={getCurrentSnapshot:()=>({revision})}
+  const start=()=>library(dir,()=>({loadSnapshot:data=>{copy=data}}),()=>{})
+  const view={scope:'a',board:'main',room}
+  let db=start()
+  db.change(view,{action:'save',name:'Keep'})
+  for(revision=1;revision<=14;revision++)db.checkpoint('a','main',room)
+  db.close()
+  db=start()
+  try{
+    const versions=db.list('a','main').versions
+    assert.equal(versions.length,13)
+    assert.equal(versions[0].name,'Keep')
+    const restore={action:'restore',version:versions.at(-1).id,name:'Recovered'}
+    for(const override of [{scope:'b'},{board:'other'}])assert.throws(()=>db.change({...view,...override},restore))
+    db.change(view,restore)
+    assert.equal(copy.revision,3)
+    assert.equal(revision,15)
+    assert.equal(db.checkpoint('a','main',{getCurrentSnapshot:()=>({text:'x'.repeat(32*1024*1024)})}),false)
+    assert.equal(db.list('a','main').versions.length,13)
+    const large={getCurrentSnapshot:()=>({text:'x'.repeat(17*1024*1024)})}
+    assert.ok(db.checkpoint('a','main',large))
+    const previous=db.list('a','main').versions[1].id
+    assert.ok(db.checkpoint('a','main',large))
+    const remaining=db.list('a','main').versions
+    assert.equal(remaining.length,2)
+    assert.equal(remaining[0].name,'Keep')
+    assert.notEqual(remaining[1].id,previous)
+  }finally{db.close()}
+})
+test('offline media maintenance preserves live and historical assets and verifies recovery',async()=>{
+  const {library}=await import('./library.mjs')
+  const {maintain}=await import('./maintain-media.mjs')
+  const {DatabaseSync}=await import('node:sqlite')
+  const dir=mkdtempSync(join(tmpdir(),'library-test-'))
+  const scope='a'.repeat(64)
+  const db=library(dir)
+  const add=()=>db.media(scope,{part:0,data:'AA==',mime:'image/png',final:true},true).id
+  const src=id=>'https://tldraw.invalid/media/'+id
+  const live=add(),manual=add(),automatic=add(),unused=add()
+  db.change({scope,board:'main',room:{getCurrentSnapshot:()=>({src:src(manual)})}},{action:'save',name:'Manual'})
+  db.checkpoint(scope,'main',{getCurrentSnapshot:()=>({src:src(automatic)})})
+  db.close()
+  const board=new DatabaseSync(join(dir,scope+'.sqlite'))
+  board.exec('CREATE TABLE documents(state BLOB)')
+  board.prepare('INSERT INTO documents VALUES(?)').run(Buffer.from(JSON.stringify({props:{src:src(live)}})))
+  board.close()
+  assert.deepEqual(maintain(dir),{files:1,bytes:1})
+  assert.deepEqual(maintain(dir,'archive'),{files:1,bytes:1})
+  const read=id=>{const store=library(dir);try{return store.media(scope,{id,part:0},false).data}finally{store.close()}}
+  for(const id of [manual,automatic,live])assert.equal(read(id),'AA==')
+  assert.throws(()=>read(unused),/Missing media/)
+  assert.equal(maintain(dir,'restore').restoredParts,1)
+  assert.equal(read(unused),'AA==')
+})
+test('navigation rejects changed drawings and different connection keys',async()=>{
+  const {navigationHistory}=await import('./navigation.ts')
+  const resume=navigationHistory()
+  let shape={id:'shape:a',typeName:'shape',x:10}
+  let stacks='first'
+  const editor={store:{allRecords:()=>[shape]},clearHistory:()=>{stacks=null},
+    history:{flushPendingDiff(){},stacks:{get:()=>stacks,set:value=>{stacks=value}}}}
+  resume(editor,'original')()
+  stacks='fresh'
+  resume(editor,'other')
+  assert.equal(stacks,'fresh')
+  resume(editor,'original')()
+  assert.equal(stacks,'first')
+  shape={...shape,x:30}
+  stacks='new'
+  resume(editor,'original')
+  assert.equal(stacks,'new')
 })

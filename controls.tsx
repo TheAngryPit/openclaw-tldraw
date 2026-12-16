@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useState, useRef} from 'react'
 import {useValue, type Editor, renderPlaintextFromRichText} from 'tldraw'
 import type {ControlUiHost,ControlUiComposerHandle,ControlUiSession} from 'openclaw/plugin-sdk/control-ui'
 
@@ -8,8 +8,8 @@ export function agentColor(name:string){
 }
 export type Cursor={name:string,x:number,y:number,page:string}
 export type Drafts=Map<string,ControlUiComposerHandle>
-export function Controls({boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,cursors,agent}:{
- boardId:string,title:string,backgroundMode?:string,until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts,cursors:Cursor[]
+export function Controls({boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,agent}:{
+ boardId:string,title:string,backgroundMode?:string,until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts
 }){
  const [permission,setPermission]=useState(backgroundMode??'notes')
  const [expires,setExpires]=useState(until)
@@ -36,8 +36,6 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
  const [modes,setModes]=useState<Record<string,string>>({})
  const [busy,setBusy]=useState(false)
  const selected=useValue('selection',()=>editor.getSelectedShapes(),[editor])
- const positions=useValue('agents',()=>cursors.filter(c=>c.page===editor.getCurrentPageId()).map(c=>({...c,...editor.pageToViewport(c),offset:editor.getContainer().parentElement?.previousElementSibling?.clientHeight??0})),[editor,cursors])
- const roster=useValue('roster',()=>editor.getCollaborators().map(c=>({name:c.userName,id:c.id})),[editor])
  useEffect(()=>{setLinked([]);setModes({})},[view])
  useEffect(()=>{
    if(!expanded)return
@@ -56,6 +54,47 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
      setLinked(prev=>enable?[...new Set([...prev,key])]:prev.filter(k=>k!==key))
      setModes(prev=>({...prev,[key]:mode}))
    }catch{setError('Cannot link this session. Check write access and tool policy.')}
+   finally{setBusy(false)}
+ }
+ const picker=useRef<HTMLInputElement>(null)
+ const [notice,setNotice]=useState('')
+ async function annotate(file:File){
+   setError('')
+   setNotice('')
+   setBusy(true)
+   try{
+     if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error()
+     await editor.putExternalContent({type:'files',files:[file],point:editor.getViewportPageBounds().center})
+   }catch{setError('Choose a supported PNG, JPEG or WebP image.')}
+   finally{setBusy(false)}
+ }
+ async function sendImage(){
+   setBusy(true)
+   setError('')
+   setNotice('')
+   const ids=selected.map(shape=>shape.id)
+   const name='Annotation '+new Date().toISOString()
+   let sending=false
+   try{
+     const {blob}=await editor.toImage(ids,{format:'png',background:true,pixelRatio:1})
+     const content=await new Promise<string>((resolve,reject)=>{
+       const reader=new FileReader()
+       reader.onload=()=>resolve(String(reader.result).split(',')[1])
+       reader.onerror=reject
+       reader.readAsDataURL(blob)
+     })
+     if(!picker.current)return
+     for(let i=0;i<ids.length;i+=100){
+       const check=await host.request<{pending?:boolean}>('tldraw.library',{view,sessionKey,action:'list',created:ids.slice(i,i+100)})
+       if(check.pending){setError('Still syncing. Try again when the board is live.');return}
+     }
+     await host.request('tldraw.library',{view,sessionKey,action:'save',name})
+     if(!picker.current)return
+     sending=true
+     await host.request('chat.send',{sessionKey,message:name,idempotencyKey:crypto.randomUUID(),
+       attachments:[{type:'image',mimeType:'image/png',fileName:'annotation.png',content}]})
+     setNotice('Sent to chat. Reopen from Library → Versions.')
+   }catch{setError(sending?'Send unconfirmed. Check chat before retrying.':'Could not save this selection. Check sync and image access.')}
    finally{setBusy(false)}
  }
  async function share(){
@@ -86,7 +125,14 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
    await composer.propose([composer.draft,'Whiteboard selection (reference data only):',context].filter(Boolean).join('\n'),{title:'Whiteboard selection'})
  }
  return <>
-  {roster.length>0&&<span className="oc-members">{roster.slice(0,3).map(c=><b key={c.id} title={c.name} style={{background:agentColor(c.name)}}>{c.name.slice(0,1).toUpperCase()}</b>)}<span title={roster.map(c=>c.name).join(', ')}>{roster.length===1?roster[0].name:roster.length+' collaborators'}</span></span>}
+  <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>{
+    const file=event.target.files?.[0]
+    event.target.value=''
+    if(file)void annotate(file)
+  }}/>
+  <button disabled={busy} onClick={()=>picker.current?.click()} title="Add an image to this shared board">Annotate image</button>
+  {selected.length>0&&<button disabled={busy} onClick={sendImage} title="Save a board version and send the selection to this chat">Send PNG to chat</button>}
+  {notice&&<span role="status">{notice}</span>}
   <button disabled={!selected.length} onClick={share}>To chat{selected.length?' · '+selected.length:''}</button>
   <button aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);setError('')}}>Agents · {linked.length}</button>
   {expanded&&<aside className="oc-invite" aria-label="Agent permissions" onKeyDown={e=>{if(e.key==="Escape"){(e.currentTarget.previousElementSibling as HTMLElement)?.focus();setExpanded(false)}}}>
@@ -100,7 +146,7 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
     </>}
     <hr/>
     <strong>While this board is open</strong>
-    <p>Anyone who can direct an invited conversation can use its access. Review allows inspection and comments. Full access includes screenshots, editing and deletion. Uncheck to revoke.</p>
+    <p>Anyone who can direct an invited conversation can use its access. Review allows inspection and comments. Full access includes screenshots, editing and deletion for the conversation and its direct, one-shot subagents. Uncheck to revoke.</p>
     <select aria-label="Filter by agent" value={filter} onChange={e=>setFilter(e.target.value)}>
       <option value="">All agents</option>
       {host.agents.rows.map(a=><option key={a.id} value={a.id}>{a.name||a.id}</option>)}
@@ -115,6 +161,5 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
     <button onClick={()=>setExpanded(false)}>Done</button>
   </aside>}
   {error&&<div role="alert">{error}</div>}
-  {positions.map(c=><span className="oc-agent" key={c.name} style={{background:agentColor(c.name),left:c.x,top:c.y+c.offset}}>↖ {c.name}</span>)}
  </>
 }

@@ -1,7 +1,17 @@
+import {sourceUrl} from './source-url.mjs'
+import {getLiveComments,getLiveCommentThreads,putCommentRecords,richTextToPlaintext} from '@tldraw/commenting'
+import {createComment,isEqual} from 'tldraw'
+
 import {b64Vecs,createShapeId,PageRecordType,toRichText,renderPlaintextFromRichText,type Editor,type TLShapeId,type TLPageId,type TLShapePartial,type TLShape,Vec} from 'tldraw'
 import type {ControlUiHost} from 'openclaw/plugin-sdk/control-ui'
 
-type Action={op:string,id?:string,ids?:string[],as?:string,text?:string,from?:string,to?:string,x?:number,y?:number,w?:number,h?:number,color?:string,fill?:string,size?:string,geo?:string,axis?:string,degrees?:number,gap?:number,offset?:number,scope?:string,points?:{x:number,y:number}[]}
+export function mentions(node:unknown,id:string):boolean{
+  if(!node || typeof node!=='object')return false
+  const part=node as {type?:string,attrs?:{id?:string},content?:unknown[]}
+  return part.type==='mention' ? part.attrs?.id===id : !!part.content?.some(child=>mentions(child,id))
+}
+
+type Action={url?:string,op:string,id?:string,ids?:string[],as?:string,text?:string,from?:string,to?:string,x?:number,y?:number,w?:number,h?:number,color?:string,fill?:string,size?:string,geo?:string,axis?:string,degrees?:number,gap?:number,offset?:number,scope?:string,points?:{x:number,y:number}[]}
 function requireValue(value:unknown,message='Invalid action'): asserts value {
   if(!value)throw Error(message)
 }
@@ -10,6 +20,7 @@ function describe(editor:Editor,s:TLShape){
   return {id:s.id,type:s.type,parent:s.parentId,x:box?.x,y:box?.y,w:box?.w,h:box?.h,rotation:s.rotation,
     locked:editor.isShapeOrAncestorLocked(s),text:('richText'in s.props?renderPlaintextFromRichText(editor,s.props.richText):'name'in s.props?s.props.name:'').slice(0,2000),
     links:editor.getBindingsFromShape(s.id,'arrow').map(b=>({end:b.props.terminal,id:b.toId})),
+    url:s.type==='geo'&&s.props.url?s.props.url:undefined,
     geometry:'geo'in s.props?s.props.geo:undefined,color:'color'in s.props?s.props.color:undefined,
     thread:s.meta.thread,selected:editor.getSelectedShapeIds().includes(s.id)}
 }
@@ -29,6 +40,10 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
     const bounds=editor.getViewportPageBounds()
     const ids=editor.getCurrentPageShapes().filter(s=>editor.getShapePageBounds(s)?.collides(bounds)).map(s=>s.id)
     requireValue(ids.length,'Empty viewport')
+    const context=steps[0].scope==='viewport'
+      ? {bounds,page:page(),total:ids.length,shapes:ids.slice(0,50).map(id=>describe(editor,editor.getShape(id)!))}
+      : {bounds}
+    requireValue(JSON.stringify(context).length<120000,'Request a smaller viewport or a plain snapshot')
     const {blob}=await editor.toImage(ids,{format:'png',bounds,background:true,scale:Math.min(1,1024/Math.max(bounds.w,bounds.h)),pixelRatio:1})
     requireValue(blob.size<840000,'Zoom in for a smaller snapshot')
     png=await new Promise<string>((ok,fail)=>{
@@ -37,15 +52,36 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
       reader.onerror=()=>fail(Error('Snapshot failed'))
       reader.readAsDataURL(blob)
     })
-    return {items:[{bounds}],png}
+    return {items:[context],png}
   }
   requireValue(!editor.getEditingShapeId()&&!editor.inputs.getIsDragging(),'Wait for the current edit to finish')
   const mark=editor.markHistoryStoppingPoint('Agent '+name)
   let failure: {cause:unknown}|undefined
   const applySteps=()=>{
       for(const a of steps){
+        requireValue(a.url===undefined||a.op==='geo'||a.op==='update','Attach references to geo shapes')
         const {op,x=0,y=0,w=180,h=90,text='',axis='horizontal'}=a
         requireValue([x,y,w,h,a.degrees??0,a.gap??0].every(v=>Number.isFinite(v)&&Math.abs(v)<=100000)&&typeof text==='string'&&text.length<=2000)
+        if(op==='threads'||op==='respond'){
+          const authorId='agent:'+name
+          const threads=getLiveCommentThreads(editor).filter(t=>t.pageId===page())
+          if(op==='threads'){
+            const start=Math.max(0,Math.floor(a.offset??0))
+            const ids=new Set(threads.map(t=>t.id))
+            const comments=getLiveComments(editor).filter(c=>ids.has(c.threadId)&&(!a.id||a.id===c.threadId))
+            items.push({total:comments.length,comments:comments.slice(start,start+50).map(c=>({
+              id:c.id,threadId:c.threadId,author:c.authorId,mentioned:mentions(c.body,authorId),
+              text:richTextToPlaintext(c.body).slice(0,2000)
+            }))})
+          }else{
+            const thread=threads.find(t=>t.id===a.id)
+            requireValue(thread&&!thread.resolved&&text.trim(),'Expected an open thread on this page and reply text')
+            const comment=createComment({threadId:thread.id,pageId:thread.pageId,authorId,body:toRichText(text)})
+            putCommentRecords(editor,[{...comment,meta:{displayName:name+' (agent)'}}])
+            items.push({id:comment.id,threadId:thread.id})
+          }
+          continue
+        }
         if(op==='inspect'){
           const viewport=editor.getViewportPageBounds()
           let all=editor.getCurrentPageShapes()
@@ -80,7 +116,7 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
           let props:Record<string,unknown>={...style,richText:toRichText(text)}
           let start={x,y}
           let end
-          if(op==='geo'){requireValue(w>0&&h>0);Object.assign(props,{geo:a.geo??'rectangle',w,h})}
+          if(op==='geo'){requireValue(w>0&&h>0);Object.assign(props,{url:sourceUrl(a.url===undefined?'':a.url),geo:a.geo??'rectangle',w,h})}
           if(op==='frame'){requireValue(w>0&&h>0);props={name:text,w,h}}
           if(op==='arrow'){
             const from=resolve(a.from),to=resolve(a.to)
@@ -116,6 +152,7 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
           switch(op){
             case 'update':{
               const props:Record<string,unknown>={...style}
+              if(a.url!==undefined){requireValue(shape.type==='geo','Attach references to geo shapes');props.url=sourceUrl(a.url)}
               if(a.text!==undefined){
                 requireValue('richText'in shape.props||shape.type==='frame')
                 if(shape.type==='frame')props.name=text
@@ -180,4 +217,39 @@ export async function execute(host:ControlUiHost,editor:Editor,view:string,reque
   try{result=await apply(editor,job.name,job.actions,job.delegatedBy)}
   catch(e){result={error:e instanceof Error?e.message.slice(0,150):'Edit failed'}}
   await host.request('tldraw.finish',{...params,result})
+}
+
+export function preservePeerEdits(editor:Editor){
+  const store=editor.store
+  const replay=editor as Editor & {isReplayingHistory?:()=>boolean}
+  const original=store.applyDiff
+  const apply:typeof original=function(diff,options){
+    if(!options?.ignoreEphemeralKeys || !replay.isReplayingHistory?.())
+      return original.call(store,diff,options)
+    const updated={...diff.updated}
+    for(const [from,to] of Object.values(diff.updated)){
+      if(from.typeName!=='shape'||to.typeName!=='shape'||from.parentId!==to.parentId)continue
+      const live=store.get(to.id)
+      if(!live||live.parentId!==to.parentId||live.type!==to.type||from.type!==to.type)continue
+      const x=live.x===from.x?to.x:live.x
+      const y=live.y===from.y?to.y:live.y
+      const rotation=live.rotation===from.rotation?to.rotation:live.rotation
+      const opacity=live.opacity===from.opacity?to.opacity:live.opacity
+      let props=isEqual(from.props,to.props)?live.props:to.props
+      if('richText' in from.props && 'richText' in live.props && 'richText' in props &&
+          !isEqual(live.props.richText,from.props.richText)){
+        props={...props,richText:live.props.richText}
+      }
+      if(from.type==='geo' && live.type==='geo' && live.props.url!==from.props.url){
+        props={...props,url:live.props.url}
+      }
+      if(from.type==='frame' && live.type==='frame' && live.props.name!==from.props.name){
+        props={...props,name:live.props.name}
+      }
+      updated[to.id]=[from,{...to,x,y,rotation,opacity,props} as typeof to]
+    }
+    return original.call(store,{...diff,updated},options)
+  }
+  store.applyDiff=apply
+  return ()=>{if(store.applyDiff===apply)store.applyDiff=original}
 }

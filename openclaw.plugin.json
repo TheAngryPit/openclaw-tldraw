@@ -2,6 +2,7 @@
   "id": "tldraw",
   "name": "tldraw",
   "description": "Collaborative session whiteboards",
+  "uiCapabilities": ["page", "panel", "action", "inline", "widget"],
   "controlUi": {
     "entry": "dist/control-ui/index.js",
     "styles": [
@@ -28,7 +29,8 @@
   "version": "0.10.2",
   "contracts": {
     "tools": [
-      "whiteboard_draw"
+      "whiteboard_draw",
+      "whiteboard_show"
     ]
   }
 }

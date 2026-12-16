@@ -1,0 +1,140 @@
+import {model,plans,completed} from './fixture.mjs'
+import assert from 'node:assert/strict'
+await new Promise(resolve=>model.listen(31879,'127.0.0.1',resolve))
+import {spawn} from 'node:child_process'
+import {randomBytes} from 'node:crypto'
+import {join} from 'node:path'
+import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {chromium} from 'playwright'
+const dir=mkdtempSync(join(tmpdir(),'oc-tldraw-'))
+mkdirSync('proof',{recursive:true})
+const native=process.env.NATIVE_TEAM==='1'
+const ten=native||process.env.TERRA_TEN==='1'
+const team=native?['main']:ten?['main','scout','nova','atlas','pixel','luna','coral','wave','sky','ember']:['main','scout']
+const port=31878
+const token=randomBytes(32).toString('hex')
+const cfg=join(dir,'openclaw.json')
+writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31879/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{list:team.map(id=>({id,default:id==='main'})),defaults:{...(ten?{maxConcurrent:10,...(native?{subagents:{maxConcurrent:10,maxChildrenPerAgent:10}}:{})}:{}),model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
+const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
+const cli=join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
+const child=spawn(process.execPath,[cli,'gateway','run','--port',String(port),'--bind','loopback'],{env,windowsHide:true})
+const log=()=>{}
+child.stdout.on('data',log);child.stderr.on('data',log)
+const origin='http://127.0.0.1:'+port
+let browser
+try {
+ while(child.exitCode===null && !(await fetch(origin+'/readyz').catch(()=>null))?.ok) await new Promise(r=>setTimeout(r,500))
+ if(child.exitCode!==null)throw Error('gateway exited')
+ await Promise.all(team.map(async id=>{
+ const init=spawn(process.execPath,[cli,"gateway","call","sessions.patch","--params",JSON.stringify({key:"agent:"+id+":main",label:ten?id:id==="main"?"Workshop":"Research"})],{env,windowsHide:true})
+ init.stderr.on("data",log)
+ if(await new Promise(resolve=>init.on('exit',resolve))) throw Error('session creation failed')
+ }))
+ browser=await chromium.launch({channel:'chrome'})
+ async function open(record=false){
+   const p=await browser.newPage({...(record?{recordVideo:{dir:'proof/recordings',size:{width:1440,height:800}}}:{}),viewport:{width:1440,height:800}})
+   await p.goto(origin+'/?session=agent:main:main#token='+token)
+   await p.locator('[aria-label*=Whiteboard]').first().click()
+   await p.locator('.oc-board [data-live=true]').waitFor()
+   await p.locator('.tl-canvas').first().waitFor()
+   return p
+ }
+ const film=ten||process.env.TERRA_FILM==='1'
+ const a=await open(film&&!native), b=await open()
+ if(film){
+   await a.getByText('Board + chat',{exact:true}).click()
+   await a.getByText('Back to chat',{exact:true}).waitFor()
+   await a.locator('.oc-board:visible [data-live=true]').waitFor()
+   if(!native)console.log('Recording',await a.video().path())
+ }
+ console.log('Both boards live')
+ async function invite(page,other){
+   const visible=label=>page.getByText(label,{exact:true}).filter({visible:true}).first()
+   await visible('Agents · 0').click()
+   if(other){
+     await page.getByLabel('Filter by agent').selectOption('scout')
+     await page.locator('.oc-invite label').filter({hasText:'scout'}).first().click()
+     await page.getByLabel('Board access for agent:scout:main').selectOption('full')
+     await page.getByLabel('Board access for agent:scout:main').evaluate(el=>new Promise(resolve=>{
+       if(!el.disabled)return resolve()
+       const observer=new MutationObserver(()=>{if(!el.disabled){observer.disconnect();resolve()}})
+       observer.observe(el,{attributes:true})
+     }))
+   }else await page.getByLabel('This conversation',{exact:true}).click()
+   await visible('Agents · 1').waitFor()
+   await visible('Done').click()
+ }
+ if(ten){
+   const board=a.locator('.oc-board:visible').first()
+   await board.getByText('Agents · 0',{exact:true}).click()
+   for(const role of team){
+     if(role==='main')await board.getByLabel('This conversation',{exact:true}).click()
+     else{
+       await board.getByLabel('Filter by agent').selectOption(role)
+       await board.locator('.oc-invite label').filter({hasText:role}).first().click()
+     }
+     const select=board.getByLabel('Board access for agent:'+role+':main')
+     await select.selectOption('full')
+     await select.evaluate(el=>new Promise(resolve=>{
+       if(!el.disabled)return resolve()
+       const observer=new MutationObserver(()=>{if(!el.disabled){observer.disconnect();resolve()}})
+       observer.observe(el,{attributes:true})
+     }))
+     console.log('Invited',role)
+   }
+   await board.getByText('Done',{exact:true}).click()
+   await board.getByText('Agents · '+team.length,{exact:true}).waitFor()
+   const {run}=await import(native?'./native-team.mjs':'./ten.mjs')
+   await run({a,b,plans,cli,env,roles:team})
+ }else{
+ await invite(a,false)
+ await invite(b,true)
+ console.log('Separate invitations on shared owner connections')
+ if(film){
+   const {run}=await import('./film.mjs')
+   await run({a,b,plans,cli,env,roles:team})
+ }else if(process.env.TERRA_SWARM==="1"){
+   const {run}=await import("./terra-board.mjs")
+   await run({a,b,plans,cli,env,roles:team})
+ }else{
+ if(!process.env.MENTION_ONLY){
+ const ids=['main','scout']
+ async function send(id){
+   const marker='board-'+id+'-'+randomBytes(4).toString('hex')
+   plans.set(marker,{text:marker,x:180,y:id==='main'?110:365})
+   const params={sessionKey:'agent:'+id+':main',message:'Use whiteboard_draw to add '+marker,idempotencyKey:randomBytes(12).toString('hex')}
+   const proc=spawn(process.execPath,[cli,'gateway','call','chat.send','--params',JSON.stringify(params)],{env,windowsHide:true,stdio:'ignore'})
+   assert.equal(await new Promise(resolve=>proc.once('exit',resolve)),0)
+   return marker
+ }
+ const markers=await Promise.all(ids.map(send))
+ for(const page of [a,b])for(const marker of markers)
+   await page.getByText(marker,{exact:false}).first().waitFor({state:'attached',timeout:45000})
+ for(const page of [a,b]){
+   const avatars=await page.locator('.oc-agent .oc-avatar').evaluateAll(nodes=>nodes.map(el=>({name:el.parentElement.textContent,native:el.childElementCount>0})))
+   console.log('Avatar mounts',avatars)
+   assert.equal(avatars.length,2)
+   assert.equal(await page.locator('.oc-presence>span').filter({hasText:'Added note'}).count(),2)
+ }
+ await a.screenshot({path:'proof/presence-gateway.png'})
+ assert.deepEqual(completed,new Set(markers))
+ console.log('Both synthetic turns received tool success. Both boards rendered both unique notes.')
+ }
+ const box=await b.locator('.tl-canvas').first().boundingBox()
+ await b.mouse.click(box.x+box.width*.22,box.y+box.height*.38)
+ await b.locator('.oc-board button[title*="Comment"]:visible,.oc-board button[aria-label*="Comment"]:visible').first().click()
+ await b.mouse.click(box.x+box.width*.22,box.y+box.height*.38)
+ await b.locator('.oc-board .tlui-cmt-composer [contenteditable=true]:visible').last().click({timeout:4000})
+ await b.keyboard.type('@sco')
+ await b.locator('.tlui-cmt-mention-list__name').filter({hasText:'scout'}).click()
+ await b.keyboard.insertText(' Please review')
+ await b.keyboard.press('Enter')
+ await b.getByText('Mention sent to scout',{exact:true}).waitFor()
+ if(!await b.locator('.tlui-cmt-composer:visible').count())await b.locator('.tlui-cmt-canvas-pin__marker').first().click()
+ await b.getByText('Synthetic review received',{exact:true}).first().waitFor({timeout:45000})
+ await b.locator('.oc-board').first().screenshot({path:'proof/mention-gateway.png'})
+ console.log('Native mention triggered a Gateway turn and a synthetic reply in the thread.')
+ }
+ }
+}catch(error){if(browser)await browser.contexts().at(-1)?.pages()[0]?.locator('.oc-board').first().screenshot({path:'proof/mention-debug.png'}).catch(()=>{});throw error}finally{await browser?.close();child.kill();model.close()}

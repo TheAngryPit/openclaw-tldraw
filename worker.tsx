@@ -1,12 +1,12 @@
 import {createRoot} from 'react-dom/client'
-import {Tldraw, getSnapshot, loadSnapshot,type Editor,type TLStoreSnapshot} from 'tldraw'
+import {Tldraw,createTLStore,createTLSchema,commentSchemaRecords, getSnapshot, loadSnapshot,type Editor,type TLStoreSnapshot} from 'tldraw'
 import {getAssetUrlsByImport} from './assets'
 import {apply} from './editor'
 import 'tldraw/tldraw.css'
 
 const ready=new Promise<Editor>(resolve=>{
   createRoot(document.querySelector('main')!).render(
-    <Tldraw hideUi assetUrls={getAssetUrlsByImport()} onMount={editor=>{resolve(editor)}}/>
+    <Tldraw store={createTLStore({schema:createTLSchema({records:commentSchemaRecords})})} hideUi assetUrls={getAssetUrlsByImport()} onMount={editor=>{resolve(editor)}}/>
   )
 })
 Object.assign(window,{

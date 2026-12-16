@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import {coordinate} from './coordinate.mjs'
 import {runWorker} from './browser-worker.mjs'
 import {appendDiagram} from './diagram.mjs'
@@ -12,7 +13,52 @@ const sourceKey = ({agentId,sessionKey,sessionId}) => JSON.stringify([agentId,se
 export function collaboration(api) {
   const views = new Map()
   const background = new Map()
+  const children=new Map()
+  api.on?.('subagent_spawned',(event,parent)=>{
+    if(event.mode!=='run'||!event.runId||!event.childSessionKey||!parent.requesterSessionKey)return
+    const matches=[]
+    for(const view of views.values()){
+      for(const [source,invite] of view.invites){
+        if(JSON.parse(source)[1]===parent.requesterSessionKey)matches.push({view,source,invite})
+      }
+    }
+    if(matches.length!==1||matches[0].invite.mode!=='full')return
+    const {view,source,invite}=matches[0]
+    const end=new AbortController()
+    const close=()=>{
+      children.delete(event.runId)
+      end.abort()
+    }
+    invite.signal.addEventListener('abort',close,{once:true,signal:end.signal})
+    children.set(event.runId,{view,source,invite,close,signal:end.signal,key:event.childSessionKey,agent:event.agentId})
+  })
+  api.on?.('after_tool_call',(event,parent)=>{
+    if(event.toolName!=='sessions_spawn'||event.error)return
+    const receipt=event.result?.details
+    const child=children.get(receipt?.runId)
+    if(child && receipt.status==='accepted' && receipt.childSessionKey===child.key &&
+       sourceKey(parent)===child.source)child.confirmed=true
+  })
+  api.on?.('subagent_ended',event=>{
+    for(const [run,child] of children){
+      if(child.key===event.targetSessionKey&&(!event.runId||run===event.runId))child.close()
+    }
+  })
   const executeEditor=bridge(api,views)
+  api.registerGatewayMethod('tldraw.mentionable',({params,client,respond})=>{
+    const current=views.get(params.view)
+    if(!current || current.readOnly || !client?.connId || client.connId!==current.conn)
+      return respond(false,undefined,{code:'FORBIDDEN',message:'Board access required.'})
+    current.grant.assertCurrent()
+    const agents=new Map()
+    for(const [source,invite] of current.invites){
+      if(!['review','full'].includes(invite.mode))continue
+      invite.assertCurrent()
+      const [id,key]=JSON.parse(source)
+      agents.set(id,agents.has(id)?null:key)
+    }
+    respond(true,{agents:[...agents].map(([id,key])=>({id,key}))})
+  },{scope:'operator.write'})
   function revoke(view, source) {
     const invite = view.invites.get(source)
     if (!invite) return
@@ -70,7 +116,7 @@ export function collaboration(api) {
 
   api.registerTool(ctx=>({
     name:'whiteboard_draw',label:'Draw on invited whiteboard',
-    description:guidance,
+    description:guidance+' For parallel drawing on a full-access board, use native sessions_spawn in run mode. Give each child shared coordinates and ask it to call whiteboard_draw with actions. Inspect the combined result.',
     parameters:{type:'object',additionalProperties:false,properties:{actions,
       text:{type:'string',minLength:1,maxLength:320},x:{type:'integer',minimum:-100000,maximum:100000},y:{type:'integer',minimum:-100000,maximum:100000}
     }},
@@ -81,6 +127,16 @@ export function collaboration(api) {
         throw Error('Invalid note.')
       const source=sourceKey(ctx)
       const candidates=[...views.values(),...background.values()].filter(v=>v.invites.has(source))
+      const child=children.get(ctx.runId)
+      if(!candidates.length && child?.confirmed && child.key===ctx.sessionKey && child.agent===ctx.agentId &&
+         Array.isArray(steps) && child.view.invites.get(child.source)===child.invite && permits('full',steps)){
+        child.sessionId??=ctx.sessionId
+        if(child.sessionId!==ctx.sessionId)throw new ToolAuthorizationError('Subagent session changed.')
+        const name=ctx.agentId+' · '+ctx.runId.slice(0,8)
+        const lifetime=signal?AbortSignal.any([signal,child.signal]):child.signal
+        return coordinate(child.view.room,name,steps,()=>executeEditor(child.view,child.source,
+          {...ctx,agentId:name},steps,lifetime))
+      }
       if(!candidates.length || new Set(candidates.map(v=>v.room)).size!==1)
         throw new ToolAuthorizationError('Link this conversation to exactly one board with active permission.')
       if(steps){
@@ -119,8 +175,11 @@ export function collaboration(api) {
         tx.set(record.id,record)
         return record
       }).result
-      for(const peer of room.getSessions()) if(peer.isConnected)
+      const job=randomUUID()
+      for(const peer of room.getSessions()) if(peer.isConnected){
+        room.sendCustomMessage(peer.sessionId,{kind:"activity",job,name,state:"Added note"})
         room.sendCustomMessage(peer.sessionId,{kind:'draw',name,x:note.x,y:note.y,page:note.parentId})
+      }
       return {content:[{type:'text',text:'Note added.'}],details:{id:note.id}}
     }
   }),{name:'whiteboard_draw'})

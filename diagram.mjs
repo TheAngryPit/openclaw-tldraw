@@ -1,3 +1,4 @@
+import {sourceUrl} from './source-url.mjs'
 import {createShapeId,createBindingId,createTLSchema,toRichText} from '@tldraw/tlschema'
 import {getIndexAbove} from '@tldraw/utils'
 
@@ -25,7 +26,8 @@ export function drawBatch(room,steps,meta,authorize){
     if(!page)throw Error('No board page.')
     let index=all.filter(r=>r.typeName==='shape'&&r.parentId===page.id).map(r=>r.index).sort().at(-1)??'a0'
     const records=[],aliases=new Map()
-    const result=steps.map(({op,as,from,to,x=0,y=0,w=180,h=90,geo='rectangle',color='black',fill='none',text=''})=>{
+    const result=steps.map(({op,as,from,to,url, x=0,y=0,w=180,h=90,geo='rectangle',color='black',fill='none',text=''})=>{
+      check(url===undefined||op==='geo')
       check(typeof text==='string'&&text.length<=2000)
       check(as===undefined||(typeof as==='string'&&as.length>0&&as.length<=160&&!aliases.has(as)))
       const id=createShapeId()
@@ -33,7 +35,7 @@ export function drawBatch(room,steps,meta,authorize){
       let props
       if(op==='geo'){
         check([x,y,w,h].every(n=>Number.isFinite(n)&&Math.abs(n)<=100000)&&w>0&&h>0)
-        props={...style,w,h,geo,growY:0,url:'',flipX:false,flipY:false,align:'middle',verticalAlign:'middle'}
+        props={...style,w,h,geo,growY:0,url:sourceUrl(url===undefined?'':url),flipX:false,flipY:false,align:'middle',verticalAlign:'middle'}
         if(as)aliases.set(as,{id,x:x+w/2,y:y+h/2})
       }else{
         check(op==='arrow'&&as===undefined&&from!==to&&aliases.has(from)&&aliases.has(to))

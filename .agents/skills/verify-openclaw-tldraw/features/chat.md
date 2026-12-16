@@ -4,10 +4,20 @@
 Keep the chosen drawing beside its conversation.
 
 ## How to get to it (user POV)
-On Decision map choose Board + chat.
+In client B open Library, select Decision map, then choose Board + chat and Fit board.
 
 ## Driving it with Playwright
 Run the [launch command](../SKILL.md#launch) from the repository root. Wait for Back to chat, Decision map and Decision inside the visible board. Inspect library-chat.png for the conversation and diagram together.
 
 ## Gotchas
 A visible chat alone does not establish that the correct drawing survived. Reload persistence is outside this check.
+
+## Native subagent drawing
+
+In a fresh Windows PowerShell with ports 31878 and 31879 free, run node build.mjs, set $env:NATIVE_TEAM='1' and run node turns-test.mjs. Only the main session should be invited. Check one ordinary Enter submission, ten accepted sessions_spawn calls, ten child tool results, parent inspection and identical shape IDs in two Chrome clients. Inspect proof/native-team.png. Run node --test access.test.mjs test.mjs for permission coverage.
+
+With explicit live-model authorization, also set $env:TERRA_TEN='1' before the test. Expect ten gpt-6.1-terra completions and twenty matching strokes. The test provider maps child CLI output to actions. The coordinator is scripted. Do not claim autonomous planning or production proof.
+
+## Image annotation
+
+Build with node build.mjs and run node native-test.mjs --annotation with loopback ports 31738 and 31739 free. Check proof/annotation.png for the selected image and overlaid stroke. Confirm both objects reached the other client. The synthetic vision provider must receive yellow background and dark stroke pixels in one image. Restore a copy and delete only the stroke. The image must remain. This checks file selection, not reading an unsent chat attachment.
