@@ -15,10 +15,10 @@ type Action={url?:string,op:string,id?:string,ids?:string[],as?:string,text?:str
 function requireValue(value:unknown,message='Invalid action'): asserts value {
   if(!value)throw Error(message)
 }
-function describe(editor:Editor,s:TLShape){
+export function describe(editor:Editor,s:TLShape,maxText=2000){
   const box=editor.getShapePageBounds(s)
   return {id:s.id,type:s.type,parent:s.parentId,x:box?.x,y:box?.y,w:box?.w,h:box?.h,rotation:s.rotation,
-    locked:editor.isShapeOrAncestorLocked(s),text:('richText'in s.props?renderPlaintextFromRichText(editor,s.props.richText):'name'in s.props?s.props.name:'').slice(0,2000),
+    locked:editor.isShapeOrAncestorLocked(s),text:('richText'in s.props?renderPlaintextFromRichText(editor,s.props.richText):'name'in s.props?s.props.name:'').slice(0,maxText),
     links:editor.getBindingsFromShape(s.id,'arrow').map(b=>({end:b.props.terminal,id:b.toId})),
     url:s.type==='geo'&&s.props.url?s.props.url:undefined,
     geometry:'geo'in s.props?s.props.geo:undefined,color:'color'in s.props?s.props.color:undefined,

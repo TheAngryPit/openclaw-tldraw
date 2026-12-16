@@ -2,7 +2,8 @@ import {shape} from './draw-fixture.mjs'
 import {autoPrompt,showPrompt,model,plans,completed} from './fixture.mjs'
 import assert from 'node:assert/strict'
 const point=process.argv.includes('--direct-point')
-const direct=point||process.argv.includes('--direct-board')
+const prototype=process.argv.includes('--direct-prototype')
+const direct=prototype||point||process.argv.includes('--direct-board')
 if(!direct)await new Promise(resolve=>model.listen(31879,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
@@ -45,7 +46,18 @@ try {
  if(await new Promise(resolve=>init.on('exit',resolve))) throw Error('session creation failed')
  }))
  browser=await chromium.launch({channel:'chrome'})
- if(point){
+ if(prototype){
+   async function open(){
+     const p=await browser.newPage({viewport:{width:1440,height:800}})
+     await p.goto(origin+'/?session=agent:main:main#token='+token)
+     await p.locator('[aria-label*=Whiteboard]').first().click()
+     await p.locator('.oc-board [data-live=true]').waitFor()
+     return p
+   }
+   const a=await open(),b=await open()
+   try{await (await import('./prototype-test.mjs')).run(a,b,shape,true)}
+   finally{await a.screenshot({path:'proof/direct-prototype.png'})}
+ }else if(point){
 
    const chat=await browser.newPage()
    const board=await browser.newPage({viewport:{width:1440,height:800}})

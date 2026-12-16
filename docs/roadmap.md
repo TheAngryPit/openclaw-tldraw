@@ -88,11 +88,11 @@ Editable claim, source and counterexample. A peer opened an intercepted HTTPS fi
 
 ## 22. Sketch to prototype (Partial)
 
-A selected Checkout sketch reached a test provider. Terra 6.1 produced linked Cart and Confirmed frames with guided layout constraints. Two browsers navigated both ways. In a separate run Terra revised a scripted prototype through a constrained adapter. Both clients saw Pay now on the original shape and followed its preserved link. Direct provider use, visual markup interpretation and coding handoff remain unverified.
+A selected Checkout sketch reached a test provider. Terra 6.1 produced linked Cart and Confirmed frames with guided layout constraints. Two browsers navigated both ways. In a separate run Terra revised a scripted prototype through a constrained adapter. Both clients saw Pay now on the original shape and followed its preserved link. Native Codex with Terra 6.1 created Cart and Confirmed from a selected sketch with explicit instructions. Both clients followed both links and saw the original button renamed Pay now. Copy screens returned its ID, label and target through a test clipboard. Freehand markup interpretation and downstream code generation remain unverified.
 
-## 23. Visual workflows (Planned)
+## 23. Visual workflows (Partial)
 
-Reuse shapes, ports and bindings. Connect explicit runs to authorized OpenClaw tools.
+Grouped Mermaid Plan → Build passed review and explicit dispatch through a browser test with a mock chat endpoint. Per-step tool bindings, execution receipts and a live agent run remain pending.
 
 ## 24. Hosted agent editing (Planned)
 
@@ -102,9 +102,9 @@ Use official MCP on an open tldraw.com file. Test identity and concurrent edits 
 
 People uses native tldraw follow and stop. Enter toggled follow, Escape restored focus, slash chat reached the peer, and agent pointers had zero transition duration with reduced motion. Tested in separate browser contexts with simulated profiles.
 
-## 26. Custom canvas experiences (Planned)
+## 26. Custom canvas experiences (Partial)
 
-Provide an example extending the editor with a custom shape and shared schema. Test persistence and older boards.
+Project checklist uses native shapes with template metadata and contextual actions. One Chrome client completed Draft, the second reopened it and the first saw the change. A custom shape type and shared schema migration remain pending.
 
 ## 27. Canvas styles and themes (Partial)
 
@@ -132,4 +132,4 @@ A Chromium pen stroke with varying pressure reached a viewer from an inline edit
 
 ### Reproduce the direct tests
 
-Build the plugin and set `TLDRAW_TEST_CLI` to the built Core checkout's `openclaw.mjs`. Run `node turns-test.mjs --direct-board` and then `node turns-test.mjs --direct-point`. Both use temporary Gateway state on loopback port 31878 and the user's signed-in Codex home. They consume real model usage and write screenshots under `proof/`. Use synthetic content only.
+Build the plugin and set `TLDRAW_TEST_CLI` to the built Core checkout's `openclaw.mjs`. Run `node turns-test.mjs --direct-board` then `node turns-test.mjs --direct-point` and `node turns-test.mjs --direct-prototype`. All three use temporary Gateway state on loopback port 31878 and the user's signed-in Codex home. They consume real model usage and write screenshots under `proof/`. Use synthetic content only.

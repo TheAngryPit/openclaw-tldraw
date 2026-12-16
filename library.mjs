@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {drawBatch} from './diagram.mjs'
 
 const templates={
+  checklist:['Draft','Review','Publish'].map((text,i)=>({op:'geo',x:60,y:40+i*115,w:240,h:80,text,color:'blue',fill:'semi'})),
   research:[
     {op:'geo',as:'claim',text:'Claim',x:365,y:160,w:190,h:100,color:'blue',fill:'semi'},
     {op:'geo',as:'source',text:'Source',x:40,y:65,w:235,color:'green'},

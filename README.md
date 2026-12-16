@@ -63,6 +63,14 @@ A tldraw.com link opens a separately hosted file. Its owner controls sharing on 
 
 The reference belongs to the linked editor. Anyone able to direct the invited conversation can ask about it. It does not identify a speaker. The tool reads the current shape ID, text, geometry and related shape metadata, without sending a screenshot or microphone data. Existing access policy applies. A Talk client that does not consult the agent or excludes `whiteboard_draw` cannot resolve a point.
 
+## Visual workflows
+
+Select labelled cards and the arrows between them, or select a grouped Mermaid flowchart. Choose **Review workflow**. Read the ordered steps and prerequisites, then choose **Run workflow** to send them to the conversation agent. The arrow's start precedes its end. Use plain arrows. Conditions, loops and separate per-step tool bindings are not supported. The agent handles execution under its existing permissions. A send confirmation only means the chat accepted the request.
+
+## Project checklist
+
+Create **Project checklist** from Library. Select a card and use **Mark done** or **Reopen task**. Each card is an ordinary tldraw shape. Completed cards use a dashed green outline. The shared completion flag lives in `meta.completed`, independently of the card label. For a variation, add a template in `library.mjs`, expose it in `library.tsx`, then use `meta.template` in `board-actions.tsx` to offer actions for that template. The standard sync schema stays unchanged.
+
 ## Sketch to prototype
 
 1. Select the rough drawing. Under **Agents**, grant **This conversation** full board access if you trust the agent to edit the board. Keep the board open.
@@ -71,20 +79,22 @@ The reference belongs to the linked editor. Anyone able to direct the invited co
 
 These are editable tldraw shapes. The links move the camera within the current page. They never submit a form, run generated JavaScript or charge a customer.
 
+4. Select a shape on the page and use **Copy screens** to copy JSON for all frames and their direct children, including coordinates and navigation targets. Review the data before sharing. This is a layout reference, not runnable application code.
+
 ![Cart frame generated from a Checkout sketch in the guided Terra test](docs/prototype.png)
 
 ## Roadmap
 
-The [full roadmap](docs/roadmap.md) tracks 20 completed items, 6 in progress and 4 planned. These are priorities for discussion, with no release dates attached.
+The [full roadmap](docs/roadmap.md) tracks 20 completed items, 10 in progress and 2 planned. These are priorities for discussion, with no release dates attached.
 
 | Stage | What we want people to do |
 | --- | --- |
 | Working in the preview | Sketch together, follow cursors, mention people in comments, recover a version, annotate images and turn Mermaid into editable shapes. Agents can inspect the viewport and edit the same objects. |
-| Next to verify | Repeat the conversation test with a direct model provider. Check permissions with real sign-ins, custom themes and an existing tldraw.com file. |
+| Next to verify | Check permissions with real sign-ins, custom themes and an existing tldraw.com file. |
 | Sketch to prototype | Select a wireframe, ask an agent to build a preview, mark up the result and iterate in the same conversation. |
-| Visual workflows | Connect shapes to authorized tools and run a workflow explicitly from the board. |
+| Visual workflows | Review a diagram and send steps to chat. Direct tool bindings and per-step results are still planned. |
 | Hosted boards | Let agents edit an open tldraw.com file through the official MCP integration, respecting the file owner's sharing settings. |
-| Custom experiences | Provide a custom shape example that syncs across clients and can reopen older boards. |
+| Custom experiences | Use a shared project checklist on native shapes. Custom shape types and migrations are still planned. |
 | Later | Explore background work after disconnect and autonomous coordination through native subagents. Cross-Gateway collaboration belongs in a broader OpenClaw design. |
 
 ## Development

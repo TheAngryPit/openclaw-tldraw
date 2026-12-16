@@ -70,7 +70,7 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
         <legend>New board or version</legend>
         <input aria-label="Title" maxLength={80} placeholder="Give it a name" value={title} onChange={e=>setTitle(e.target.value)}/>
         <div><select aria-label="Template" value={template} onChange={e=>setTemplate(e.target.value)}>
-          <option value="blank">Blank</option><option value="flow">Decision flow</option><option value="retro">Retrospective</option><option value="research">Research map</option>
+          <option value="blank">Blank</option><option value="checklist">Project checklist</option><option value="flow">Decision flow</option><option value="retro">Retrospective</option><option value="research">Research map</option>
         </select><button className="oc-primary" disabled={!title.trim()} onClick={()=>run('new')}>Create board</button></div>
         <div><button disabled={!title.trim()} onClick={()=>run('duplicate')}>Duplicate current</button>
         <button disabled={!title.trim()} onClick={()=>run('save')}>Save version</button></div>
