@@ -29,3 +29,20 @@ export function mountBoard(container,initial){
     }
   }
 }
+
+export function registerBoardComponent(definition){
+  const registry=window.customElements
+  const provider=registry.get(tag)
+  let active=true
+  let remove
+  function register(api){
+    if(active)remove=api.registerComponent(definition)
+  }
+  if(provider)register(provider)
+  else registry.whenDefined(tag).then(register)
+  return ()=>{
+    if(!active)return
+    active=false
+    remove?.()
+  }
+}

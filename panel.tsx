@@ -5,6 +5,7 @@ import {revealThread,getLiveComments,putCommentRecords,CanvasComments,commentToo
 import '@tldraw/commenting/commenting.css'
 import {useEditor,commentSchemaRecords} from 'tldraw'
 import {useMemo} from 'react'
+import {boardShapes,registerComponent} from './board-components'
 import {Library} from './library'
 import {HostedBoard} from './hosted'
 import {execute,mentions,preservePeerEdits,pointAt,pointedShape} from './editor'
@@ -398,7 +399,7 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
       <div className="oc-presence" role="status">{activity.map(item=>
         <span key={item.job}><AgentAvatar host={host} id={item.name}/>
           {item.name} <small>{item.state}</small></span>)}</div>
-      <Tldraw forceMobile={embedded} components={components} tools={commentTools} overrides={commentToolOverrides} onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
+      <Tldraw shapeUtils={boardShapes} forceMobile={embedded} components={components} tools={commentTools} overrides={commentToolOverrides} onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
   </section>
 }
 
@@ -438,6 +439,7 @@ export default {
     const tag='openclaw-tldraw-canvas-v1'
     if(!customElements.get(tag))customElements.define(tag,class extends HTMLElement {
       static mount=mountBoard
+      static registerComponent=registerComponent
     })
     const drafts:Drafts=new Map()
     const resume:ResumeSlot={history:navigationHistory()}

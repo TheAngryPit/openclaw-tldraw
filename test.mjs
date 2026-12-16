@@ -12,7 +12,7 @@ import { TLSocketRoom, SQLiteSyncStorage, NodeSqliteWrapper } from '@tldraw/sync
 import { drawBatch } from './diagram.mjs'
 import plugin from './index.mjs'
 
-for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'])test(scenario==='point'?'Talk reference follows the linked screen only':scenario==='embedded'?'inline board and dashboard honor the host session and viewer rights':scenario==='mermaid'?'Mermaid paste sync, undo and redo':scenario==='revoke'?'revoking one editor keeps two other editors connected':scenario==='comments'?'native comments, mentions and replies survive restart':'two Control UI clients share only the authorized session', async t => {
+for(const scenario of ['point','comments','shared','revoke','mermaid','embedded','components'])test(scenario==='components'?'plugin cards synchronize between editors, viewers and clients without the plugin':scenario==='point'?'Talk reference follows the linked screen only':scenario==='embedded'?'inline board and dashboard honor the host session and viewer rights':scenario==='mermaid'?'Mermaid paste sync, undo and redo':scenario==='revoke'?'revoking one editor keeps two other editors connected':scenario==='comments'?'native comments, mentions and replies survive restart':'two Control UI clients share only the authorized session', async t => {
   let service, method, route, tool, invite, board
   const stateDir = mkdtempSync(join(tmpdir(), 'board-test-'))
   const handlers=new Map()
@@ -85,6 +85,10 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       handlers.get(name)({params:JSON.parse(body),client:{connId:channel==="Second"?"3":"2"},respond(ok,result){res.end(JSON.stringify(result??{}))}})
       return
     }
+    if(req.url==='/review.js'){
+      res.setHeader('content-type','text/javascript')
+      return res.end(readFileSync('examples/design-review.mjs','utf8').replace('openclaw-tldraw/canvas','/canvas.js'))
+    }
     if(req.url==='/canvas.js'){
       res.setHeader('content-type','text/javascript')
       return res.end(readFileSync('release/canvas.mjs'))
@@ -116,7 +120,11 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       import plugin from '/index.js'
       import {mountBoard} from '/canvas.js'
       let panel, action, workspace, inline, widget
-      const host = {basePath:'',request:async (method,params)=>{
+      const host = {basePath:'',components:{mountDialog(anchor,{content}){
+        document.body.append(content)
+        return {dispose:()=>content.remove()}
+      }},request:async (method,params)=>{
+        if(method==='tldraw.library'&&${scenario==='components'})return {boards:[],versions:[]}
         const {sessionKey}=params
         if(method==='tldraw.watch'||method==='tldraw.join'){
           const response=await fetch('/'+method.split('.')[1]+'/'+sessionKey)
@@ -182,6 +190,63 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
     return page
   }
   const a = await open('A'), b = await open('Second'), c = await open('B')
+  if(scenario==='components'){
+    const enable=p=>p.evaluate(async()=>{
+      const {default:review}=await import('/review.js')
+      window.disableReview=review.activate({ui:{registerPanel:()=>()=>{},registerAction:()=>()=>{}}})
+    })
+    await enable(a)
+    await enable(b)
+    const button=(p,name)=>p.getByRole('button',{name,exact:true})
+    await a.bringToFront()
+    await button(a,'Library').click()
+    await button(a,'Review card').click()
+    await button(a,'Approve design').click()
+    await b.bringToFront()
+    await button(b,'Reopen review').click()
+    await button(a,'Approve design').waitFor()
+    await b.locator('.tl-container').first().focus()
+    await b.keyboard.press('Control+z')
+    await button(a,'Reopen review').waitFor()
+    await b.keyboard.press('Control+Shift+z')
+    await button(a,'Approve design').waitFor()
+    await b.evaluate(()=>window.disableReview())
+    await b.locator('.tl-shape').filter({hasText:'Review pending'}).first().waitFor()
+    assert.equal(await button(b,'Approve design').count(),0)
+    await enable(b)
+    await button(b,'Approve design').waitFor()
+    await b.evaluate(()=>window.consumer())
+    await b.getByText('View only',{exact:true}).waitFor()
+    await a.bringToFront()
+    await button(a,'Approve design').click()
+    await b.locator('.tl-shape span').filter({hasText:'Design approved'}).first().waitFor()
+    assert.equal(await button(b,'Reopen review').count(),0)
+    assert.equal(await c.locator('.tl-shape').count(),0)
+    await a.mouse.move(20,20)
+    await a.screenshot({path:'proof/components.png'})
+    await a.evaluate(async()=>{
+      window.disableReview()
+      const {registerBoardComponent}=await import('/canvas.js')
+      window.disableReview=registerBoardComponent({
+        id:'design-review/status',label:'Review v2',version:2,initial:'pending',
+        validate:value=>['approved','pending'].includes(value),
+        migrate:(old,v)=>v===1&&old===true?'approved':'pending',
+        describe:value=>'Status '+value,
+        render(root,{state,update}){
+          const button=document.createElement('button')
+          button.textContent='Revise '+state
+          button.style.pointerEvents='auto'
+          button.onpointerdown=e=>e.stopPropagation()
+          button.onclick=()=>update(()=>'pending')
+          root.append(button)
+        }
+      })
+    })
+    await button(a,'Revise approved').click()
+    await b.locator('.tl-shape').filter({hasText:'Status pending'}).first().waitFor()
+    await button(a,'Revise pending').waitFor()
+    return
+  }
   if(scenario==='embedded'){
     assert.deepEqual(descriptors.map(d=>[d.surface,d.id]),[['widget','canvas'],['inline','board']])
     const {details:{pluginInlineView:view}}=await show.execute('test',{})
@@ -1039,4 +1104,23 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
   console.log('History survived two remounts')
   await restored.evaluate(()=>window.view.dispose())
   assert.equal(await restored.locator('.tl-canvas').count(),0)
+})
+
+test('late Whiteboard activation respects unregistration and cleans up once',async t=>{
+  const {registerBoardComponent}=await import('./canvas.mjs')
+  const ready=Promise.withResolvers()
+  const registry={get:()=>undefined,whenDefined:()=>ready.promise}
+  globalThis.window={customElements:registry}
+  t.after(()=>{delete globalThis.window})
+  const active=[]
+  registerBoardComponent({id:'disabled'})()
+  const dispose=registerBoardComponent({id:'live'})
+  ready.resolve({registerComponent(def){
+    active.push(def.id)
+    return ()=>{active.push('removed')}
+  }})
+  await ready.promise
+  dispose()
+  dispose()
+  assert.deepEqual(active,['live','removed'])
 })

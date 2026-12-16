@@ -121,6 +121,35 @@ function mount(container, context) {
 
 Pass the host's current session and permissions on every change. Omit `canMutate` for a read-only preview. Viewing requires `viewerAccess` and a Gateway with session read authorization. An edit request still needs Gateway approval. Embedded boards do not expose grant controls. If Whiteboard loads later the preview waits for it.
 
+## Add an interactive component to the board
+
+A trusted Control UI plugin can register a component during activation. Open **Library → Add to this board → Review card** with [Design review](examples/design-review.mjs) enabled. One editor can approve the card and another can reopen it. The decision is shared board data, not a signed approval or an external action.
+
+```js
+import { registerBoardComponent } from 'openclaw-tldraw/canvas'
+
+const unregister = registerBoardComponent({
+  id: 'my-plugin/counter', label: 'Counter', version: 1, initial: 0,
+  validate: Number.isSafeInteger,
+  describe: count => `Count ${count}`,
+  render(root, { state, readOnly, update }) {
+    const button = document.createElement('button')
+    button.style.pointerEvents = 'auto'
+    button.textContent = `Count ${state}`
+    button.disabled = readOnly
+    button.onpointerdown = event => event.stopPropagation()
+    button.onclick = () => update(current => current + 1)
+    root.append(button)
+  },
+})
+// Call unregister() when the host deactivates your plugin.
+```
+
+- Use a unique lowercase `plugin/component` ID. Install the same plugin on each client that needs its controls. An ordinary rectangle carries the text from `describe` plus versioned JSON in `meta.ocComponent`. No client downloads executable code from a board.
+- Treat board state as untrusted. Validate it, use textContent for labels and keep secrets out of the board. Render can return a cleanup function. Re-rendering replaces the controls. Keep the card background draggable by enabling pointer events only on interactive elements.
+- The Gateway still authorizes edits. The updater reads the latest local state. Concurrent writes to the same value follow ordinary tldraw conflict handling. Do not use the example as an atomic counter.
+- For older data, supply a pure `migrate(previous, fromVersion)` that returns the current format. The next edit saves it. Missing definitions, unsupported versions and rejected data display the native text instead. No Gateway schema change is required.
+
 ## Build with the toolkit
 
 Import the optional ESM entry from the installed private package. It runs without a Gateway, React or tldraw dependencies. The Whiteboard uses the same template, workflow and prototype helpers.

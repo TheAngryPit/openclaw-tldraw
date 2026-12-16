@@ -1,3 +1,4 @@
+import {ComponentButtons} from './board-components'
 import type {Editor,TLRecord} from 'tldraw'
 import {createPortal} from 'react-dom'
 import {useRef,useState,useLayoutEffect} from 'react'
@@ -5,6 +6,7 @@ import type {ControlUiHost} from 'openclaw/plugin-sdk/control-ui'
 
 type Entry={id:string,name:string,automatic?:boolean}
 type Catalog={boards:Entry[],versions:(Entry&{created:number})[]}
+
 export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
  editor:Editor,host:ControlUiHost,sessionKey:string,view:string,boardId:string,readOnly:boolean,choose:(id:string)=>void
 }){
@@ -66,6 +68,7 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
     {busy&&<p role="status">Working…</p>}
     {data&&<>
       <section>{data.boards.map(b=><button key={b.id} aria-current={b.id===boardId} disabled={busy||b.id===boardId} onClick={()=>choose(b.id)}>{b.name}{b.id===boardId?' · current':''}</button>)}</section>
+      {!readOnly&&!busy&&<ComponentButtons editor={editor} close={()=>setOpen(false)}/>}
       {!readOnly&&<fieldset disabled={busy}>
         <legend>New board or version</legend>
         <input aria-label="Title" maxLength={80} placeholder="Give it a name" value={title} onChange={e=>setTitle(e.target.value)}/>

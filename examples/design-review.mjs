@@ -1,8 +1,26 @@
-import {mountBoard} from 'openclaw-tldraw/canvas'
+import {mountBoard,registerBoardComponent} from 'openclaw-tldraw/canvas'
 
 export default {
   id:'design-review',
   activate(host){
+    const unregister=registerBoardComponent({
+      id:'design-review/status',label:'Review card',version:1,initial:false,
+      validate:value=>typeof value==='boolean',
+      describe:approved=>approved?'Design approved':'Review pending',
+      render(container,{state,readOnly,update}){
+        container.style.cssText='height:100%;display:grid;place-content:center;gap:12px;text-align:center;font:600 16px system-ui'
+        const title=document.createElement('span')
+        title.textContent=state?'Design approved':'Review pending'
+        container.append(title)
+        if(readOnly)return
+        const button=document.createElement('button')
+        button.style.cssText='pointer-events:auto;background:var(--accent,#3455cf);color:var(--accent-foreground,white);border:none;border-radius:8px;padding:8px 16px;cursor:pointer'
+        button.textContent=state?'Reopen review':'Approve design'
+        button.onpointerdown=e=>e.stopPropagation()
+        button.onclick=()=>update(current=>!current)
+        container.append(button)
+      }
+    })
     const panel=host.ui.registerPanel({
       id:'review',label:'Design review',icon:'pencil',
       mount(container,context){
@@ -27,6 +45,6 @@ export default {
       id:'open',label:'Design review',placement:'composer',icon:'pencil',
       run:({sessionKey})=>host.ui.openPanel('review',{sessionKey})
     })
-    return ()=>{action();panel()}
+    return ()=>{action();panel();unregister()}
   }
 }

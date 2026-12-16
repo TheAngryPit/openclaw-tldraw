@@ -39,6 +39,7 @@ try {
  browser=await chromium.launch({channel:'chrome'})
  async function open(){
    const p=await browser.newPage({viewport:{width:1440,height:800}})
+
    await p.goto(origin+'/?session=agent:main:main#token='+token)
    await p.locator('[aria-label*=Whiteboard]').first().click()
    await p.locator('.oc-board [data-live=true]').waitFor()
@@ -59,8 +60,15 @@ try {
      await b.bringToFront()
      await b.locator('.tl-shape').filter({hasText:'First draft'}).first().waitFor()
      if(await b.locator('.oc-tools').count())throw Error('Viewer has controls')
+     await a.bringToFront()
+     await a.getByRole('button',{name:'Library',exact:true}).click()
+     await a.getByRole('button',{name:'Review card'}).click()
+     await a.getByRole('button',{name:'Approve design'}).click()
+     await b.bringToFront()
+     await b.locator('.tl-shape span').filter({hasText:'Design approved'}).first().waitFor()
+     if(await b.getByRole('button',{name:'Reopen review'}).count())throw Error('Viewer has edit controls')
      if(duplicate)throw Error('Multiple tldraw runtimes in Control UI')
-     console.log('Independent Control UI plugin received a live shape in view-only mode')
+     console.log('Design review received a live shape and approval in view-only mode')
    }finally{await b.screenshot({path:'proof/consumer.png'})}
  }else{
  console.log('Both boards live')

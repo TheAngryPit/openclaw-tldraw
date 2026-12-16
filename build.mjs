@@ -1,6 +1,6 @@
 import {gzipSync} from 'node:zlib'
 import { build } from 'esbuild'
-import { copyFile, readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, readdir, rename, mkdir, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 const fonts = 'node_modules/@tldraw/assets/fonts'
@@ -39,14 +39,24 @@ const files = result.outputFiles.filter(f=>!['resources.js','fonts.js'].includes
 if(files.some(f=>f.contents.length>4194304)||files.reduce((n,f)=>n+f.contents.length,0)>8388608)
   throw Error('OpenClaw native module size exceeded: '+files.reduce((n,f)=>n+f.contents.length,0))
 console.log('Native UI bytes',files.reduce((n,f)=>n+f.contents.length,0))
-await mkdir('dist/control-ui',{recursive:true})
-for (const f of files) await writeFile(f.path,f.contents)
+async function writeUi(folder){
+  await mkdir(folder,{recursive:true})
+  const current=new Set(files.map(f=>basename(f.path)))
+  for(const f of files)await writeFile(folder+'/'+basename(f.path),f.contents)
+  for(const entry of await readdir(folder,{withFileTypes:true})){
+    if(!entry.isFile()||!/^chunk-[A-Z0-9]{8}\.js$/.test(entry.name)||current.has(entry.name))continue
+    await mkdir('dist/retired',{recursive:true})
+    await rename(folder+'/'+entry.name,'dist/retired/'+entry.name)
+  }
+}
+await writeUi('dist/control-ui')
+
 await build({entryPoints:['index.mjs'],platform:'node',format:'cjs',define:{'import.meta.url':'undefined'},external:['openclaw/plugin-sdk/*'],bundle:true,outfile:'dist/server.cjs'})
 const pkg=JSON.parse(await readFile('package.json','utf8'))
 await mkdir('release/skills/tldraw',{recursive:true})
 await copyFile('skills/tldraw/SKILL.md','release/skills/tldraw/SKILL.md')
-await mkdir('release/dist/control-ui',{recursive:true})
-for(const f of files) await writeFile('release/dist/control-ui/'+basename(f.path),f.contents)
+await writeUi('release/dist/control-ui')
+
 await writeFile('release/server.cjs',await readFile('dist/server.cjs'))
 await writeFile('release/README.md',await readFile('README.md'))
 await writeFile('release/package.json', JSON.stringify({

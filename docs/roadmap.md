@@ -102,9 +102,9 @@ Use official MCP on an open tldraw.com file. Test identity and concurrent edits 
 
 People uses native tldraw follow and stop. Enter toggled follow, Escape restored focus, slash chat reached the peer, and agent pointers had zero transition duration with reduced motion. Tested in separate browser contexts with simulated profiles.
 
-## 26. Custom canvas experiences (Partial)
+## 26. Custom canvas experiences (Done)
 
-Project checklist uses native shapes with template metadata and contextual actions. One Chrome client completed Draft, the second reopened it and the first saw the change. The packed toolkit entry passed four standalone consumer tests covering dashboard references, diagrams, workflows, prototypes and task drafts. A separate Design review plugin received a live rectangle from Whiteboard in view-only mode on an isolated Gateway with Core PR #222619. Browser fixtures also verified promotion to editor, drawing, downgrade and disposal through the canvas export. A custom shape type and shared schema migration remain pending.
+Project checklist uses native shapes with template metadata and contextual actions. One Chrome client completed Draft, the second reopened it and the first saw the change. The packed toolkit entry passed four standalone consumer tests covering dashboard references, diagrams, workflows, prototypes and task drafts. A separate Design review plugin received a live rectangle from Whiteboard in view-only mode on an isolated Gateway with Core PR #222619. Browser fixtures also verified promotion to editor, drawing, downgrade and disposal through the canvas export. Design review also registered an interactive card via registerBoardComponent. A live Core #222619 Gateway delivered the approval to the read-only preview. Browser fixtures verified two-way changes, unloading, version migration on edit and a readable fallback on older clients. Components extend native rectangles with versioned JSON. Arbitrary custom geometry and new server-side shape schemas are outside this API.
 
 ## 27. Canvas styles and themes (Partial)
 
