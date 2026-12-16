@@ -1,3 +1,4 @@
+import {boardPattern,boardRef} from './toolkit.mjs'
 import {createUserId,createTLSchema,commentSchemaRecords} from '@tldraw/tlschema'
 import {library} from './library.mjs'
 import { collaboration } from './agents.mjs'
@@ -20,11 +21,11 @@ export default {
     })
     if(typeof api.inlineView==='function')api.registerTool({
       name:'whiteboard_show',label:'Show session whiteboard',
-      description:(api.pluginConfig?.suggestions==='explicit'?'Use only when the user requests a whiteboard or /tldraw. ':'Prefer a live tldraw board for collaborative brainstorming, editable diagrams, sketches and prototypes unless the user prefers another format. ')+
+      description:(api.pluginConfig?.suggestions==='explicit'?'Use only when the user requests a whiteboard or /tldraw. ':'For /visualize and natural requests prefer a live tldraw board for collaborative brainstorming, editable diagrams, sketches and prototypes unless the user prefers another format. ')+
         'Show the session board inline in chat. For new drawings also call whiteboard_draw in this turn. Reuse the same boardId, default main. Showing grants no drawing access.',
-      parameters:{type:'object',additionalProperties:false,properties:{boardId:{type:'string',pattern:'^(main|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$'}}},
+      parameters:{type:'object',additionalProperties:false,properties:{boardId:{type:'string',pattern:boardPattern}}},
       async execute(_id,{boardId='main'}){
-        return api.inlineView('board',{boardId},{version:1,summary:'Session whiteboard. Open Whiteboard in the conversation to view it.'})
+        return api.inlineView('board',boardRef(boardId),{version:1,summary:'Session whiteboard. Open Whiteboard in the conversation to view it.'})
       }
     })
     const {views,detach,background}=collaboration(api)

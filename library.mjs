@@ -5,23 +5,7 @@ import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {drawBatch} from './diagram.mjs'
 
-const templates={
-  checklist:['Draft','Review','Publish'].map((text,i)=>({op:'geo',x:60,y:40+i*115,w:240,h:80,text,color:'blue',fill:'semi'})),
-  research:[
-    {op:'geo',as:'claim',text:'Claim',x:365,y:160,w:190,h:100,color:'blue',fill:'semi'},
-    {op:'geo',as:'source',text:'Source',x:40,y:65,w:235,color:'green'},
-    {op:'geo',as:'counter',text:'Counterexample',x:40,y:265,w:235,color:'orange'},
-    {op:'arrow',from:'source',to:'claim'},
-    {op:'arrow',from:'counter',to:'claim'}
-  ],
-  flow:[
-    {op:'geo',as:'a',text:'Question',x:60,y:70,color:'blue'},
-    {op:'geo',as:'b',text:'Decision',x:60,y:265,geo:'diamond',h:150,color:'violet'},
-    {op:'geo',as:'c',text:'Next step',x:60,y:520,color:'green'},
-    {op:'arrow',from:'a',to:'b'},{op:'arrow',from:'b',to:'c'}
-  ],
-  retro:['Keep','Change','Try'].map((text,i)=>({op:'geo',x:30+i*220,y:55,text,fill:'semi',color:['green','orange','blue'][i]}))
-}
+import {diagram,templateNames} from './toolkit.mjs'
 
 export function library(directory,getRoom,closeRoom){
   mkdirSync(directory,{recursive:true,mode:0o700})
@@ -76,13 +60,13 @@ export function library(directory,getRoom,closeRoom){
       if(!saved)throw Error('Unknown version')
       snapshot=JSON.parse(saved.snapshot)
     }else if(params.action==='duplicate')snapshot=room.getCurrentSnapshot()
-    else if(params.action!=='new'||!(params.template==='blank'||(typeof params.template==='string'&&Object.hasOwn(templates,params.template))))throw Error('Invalid template')
+    else if(params.action!=='new'||!(params.template==='blank'||(typeof params.template==='string'&&templateNames.includes(params.template))))throw Error('Invalid template')
     const dest=key(scope,id)
     if(snapshot||params.template!=='blank'){
       const next=getRoom(dest)
       try{
         if(snapshot)next.loadSnapshot(snapshot)
-        else drawBatch(next,templates[params.template],{template:params.template},()=>view.grant.assertCurrent())
+        else drawBatch(next,diagram(params.template),{template:params.template},()=>view.grant.assertCurrent())
       }finally{closeRoom(dest)}
     }
     db.prepare('INSERT INTO boards VALUES(?,?,?,?)').run(scope,id,name,Date.now())

@@ -6,6 +6,8 @@ user-invocable: true
 
 # Whiteboard
 
+For /visualize requests that call for collaborative editing, use whiteboard_show and whiteboard_draw when allowed. Keep static charts on show_widget. Never put the editor in a custom HTML widget. For Workboard requests, check the available native Workboard tools and existing cards first. A checklist is visual context, not permission to change cards.
+
 Follow the current request first, then the user's stated or remembered presentation preferences. Respect the plugin's explicit-only setting. Use the existing OpenClaw memory workflow for enduring preferences only when asked. Never save a personal preference as a shared board setting.
 
 - Prefer tldraw for work people will rearrange, annotate or develop together. A user need not name the tool. For a one-off explanation, chart or simulation prefer prose, Mermaid or Visualize as appropriate.

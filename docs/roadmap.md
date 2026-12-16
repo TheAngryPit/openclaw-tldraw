@@ -92,7 +92,7 @@ A selected Checkout sketch reached a test provider. Terra 6.1 produced linked Ca
 
 ## 23. Visual workflows (Partial)
 
-Decision flow opened a native Control UI composer proposal on an isolated Gateway. Dismiss kept the draft. Use appended three steps and prerequisites without sending. Grouped Mermaid and cycle checks passed in the browser fixture. Native run tracking and a live agent run remain pending.
+Decision flow opened a native Control UI composer proposal on an isolated Gateway. Dismiss kept the draft. Use appended three steps and prerequisites without sending. Grouped Mermaid and cycle checks passed in the browser fixture. Workboard to chat proposes selected tasks for review. Native run tracking, live task writes and execution remain pending.
 
 ## 24. Hosted agent editing (Planned)
 
@@ -104,7 +104,7 @@ People uses native tldraw follow and stop. Enter toggled follow, Escape restored
 
 ## 26. Custom canvas experiences (Partial)
 
-Project checklist uses native shapes with template metadata and contextual actions. One Chrome client completed Draft, the second reopened it and the first saw the change. A custom shape type and shared schema migration remain pending.
+Project checklist uses native shapes with template metadata and contextual actions. One Chrome client completed Draft, the second reopened it and the first saw the change. The packed toolkit entry passed four standalone consumer tests covering dashboard references, diagrams, workflows, prototypes and task drafts. A custom shape type and shared schema migration remain pending.
 
 ## 27. Canvas styles and themes (Partial)
 
@@ -124,7 +124,7 @@ Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw th
 
 ## 31. Natural board selection (Partial)
 
-Terra 6.1 chose whiteboard_draw and whiteboard_show from a catalog of Gateway tools including show_widget. The request named no tool. The direct Codex run on Core 9d57c9e7a69 used the signed-in provider without a test adapter. With temporary diagram access, Chrome showed 11 cards and at least two arrows inline and restored the live board after reload. Test explicit preferences next.
+Terra 6.1 chose whiteboard_draw and whiteboard_show from a catalog of Gateway tools including show_widget. The request named no tool. The direct Codex run on Core 9d57c9e7a69 used the signed-in provider without a test adapter. With temporary diagram access, Chrome showed 11 cards and at least two arrows inline and restored the live board after reload. A /visualize prompt also produced ten editable cards and arrows through Terra and restored the board on reload. This proves an observed choice, not a Core routing guarantee. Test explicit preferences next.
 
 ## 32. Second screen and pen input (Partial)
 

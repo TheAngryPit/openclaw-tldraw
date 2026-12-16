@@ -3,7 +3,8 @@ import {autoPrompt,showPrompt,model,plans,completed} from './fixture.mjs'
 import assert from 'node:assert/strict'
 const point=process.argv.includes('--direct-point')
 const prototype=process.argv.includes('--direct-prototype')
-const direct=prototype||point||process.argv.includes('--direct-board')
+const visualize=process.argv.includes("--visualize")
+const direct=visualize||prototype||point||process.argv.includes('--direct-board')
 if(!direct)await new Promise(resolve=>model.listen(31879,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
@@ -109,8 +110,9 @@ try {
      await page.locator('.tl-canvas').first().waitFor({state:'detached'})
    }
    const input=page.locator('textarea:visible,[contenteditable=true]:visible').last()
-   await input.fill(auto?autoPrompt:showPrompt)
-   if(direct)console.log('Direct request sent',autoPrompt)
+   const prompt=visualize?'/visualize '+autoPrompt:auto?autoPrompt:showPrompt
+   await input.fill(prompt)
+   if(direct)console.log('Direct request',prompt)
    await input.press('Enter')
    const board=page.locator('[data-plugin-inline-view] .oc-board [data-live=true]').first()
    await board.waitFor({timeout:240000})
@@ -129,7 +131,7 @@ try {
        })
      })
      console.log('Inline drawing',await drawing.allTextContents())
-     await page.screenshot({path:direct?'proof/direct-board.png':'proof/auto-board.png'})
+     await page.screenshot({path:visualize?'proof/visualize.png':direct?'proof/direct-board.png':'proof/auto-board.png'})
    }
    await page.reload()
    await board.waitFor()

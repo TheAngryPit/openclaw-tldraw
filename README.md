@@ -69,7 +69,7 @@ Select labelled cards and the arrows between them, or select a grouped Mermaid f
 
 ## Project checklist
 
-Create **Project checklist** from Library. Select a card and use **Mark done** or **Reopen task**. Each card is an ordinary tldraw shape. Completed cards use a dashed green outline. The shared completion flag lives in `meta.completed`, independently of the card label. For a variation, add a template in `library.mjs`, expose it in `library.tsx`, then use `meta.template` in `board-actions.tsx` to offer actions for that template. The standard sync schema stays unchanged.
+Create **Project checklist** from Library. Select a card and use **Mark done** or **Reopen task**. Each card is an ordinary tldraw shape. Completed cards use a dashed green outline. The shared completion flag lives in `meta.completed`, independently of the card label. Select one or more checklist cards and use **Workboard to chat** to propose a review in the native composer. This snapshots selected tasks only. The agent needs its own Workboard tools and permissions. This action neither creates cards nor keeps them in sync. For a variation, add a template in `toolkit.mjs`, expose it in `library.tsx`, then use `meta.template` in `board-actions.tsx` to offer actions for that template. The standard sync schema stays unchanged.
 
 ## Sketch to prototype
 
@@ -96,6 +96,25 @@ The [full roadmap](docs/roadmap.md) tracks 20 completed items, 10 in progress an
 | Hosted boards | Let agents edit an open tldraw.com file through the official MCP integration, respecting the file owner's sharing settings. |
 | Custom experiences | Use a shared project checklist on native shapes. Custom shape types and migrations are still planned. |
 | Later | Explore background work after disconnect and autonomous coordination through native subagents. Cross-Gateway collaboration belongs in a broader OpenClaw design. |
+
+## Build with the toolkit
+
+Import the optional ESM entry from the installed private package. It runs without a Gateway, React or tldraw dependencies. The Whiteboard uses the same template, workflow and prototype helpers.
+
+```js
+import { boardRef, dashboardBoard, diagram } from 'openclaw-tldraw/toolkit'
+
+const inlineArgs = boardRef('main')
+const dashboardArgs = dashboardBoard('Planning', 'main')
+const actions = diagram('flow')
+actions[0].text = 'What should we build?'
+```
+
+These are data builders. Use the authorized host's whiteboard_show, dashboard and whiteboard_draw tools respectively. The host resolves the session and permissions. No helper opens a connection or grants access. Only use the advertised tldraw:canvas kind. The inline view belongs to the tldraw plugin.
+
+- `diagram` returns independent editable action lists for flow, research, retro and checklist. Checklist actions alone do not set Library template metadata.
+- `workflow` orders labelled shapes and bound arrows. `prototypeScreens` selects frames and direct children. `workboardDraft` formats task data for review.
+- For editable collaborative requests, the bundled skill recommends a live board. This does not replace Core's /visualize command or register a renderer inside show_widget. A model can still choose another format.
 
 ## Development
 

@@ -1,3 +1,4 @@
+import {boardPattern} from './toolkit.mjs'
 import {navigationHistory} from './navigation'
 import {mediaStore} from './media-store'
 import {revealThread,getLiveComments,putCommentRecords,CanvasComments,commentTools,commentToolOverrides} from '@tldraw/commenting'
@@ -423,7 +424,7 @@ export default {
       const root=createRoot(container)
       function render(host:ControlUiHost,sessionKey:string,boardId:unknown,watchOnly:boolean,canGrant:boolean){
         const id=boardId===undefined?'main':boardId
-        if(!sessionKey||typeof id!=='string'||!/^(main|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(id)){
+        if(!sessionKey||typeof id!=='string'||!new RegExp(boardPattern).test(id)){
           root.render(<p>Invalid board reference.</p>)
           return
         }

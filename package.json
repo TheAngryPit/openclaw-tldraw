@@ -2,10 +2,11 @@
   "name": "openclaw-tldraw",
   "version": "0.10.2",
   "description": "Shared session whiteboards for OpenClaw",
+  "exports":{".":"./index.mjs","./toolkit":"./toolkit.mjs"},
   "main": "index.mjs",
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node --test access.test.mjs test.mjs"
+    "test": "npm run build && node --test access.test.mjs test.mjs toolkit.test.mjs"
   },
   "keywords": [],
   "type": "module",
@@ -33,6 +34,7 @@
   },
   "private": true,
   "files": [
+    "toolkit.mjs","toolkit.d.mts",
     "skills",
     "dist",
     "index.mjs",
