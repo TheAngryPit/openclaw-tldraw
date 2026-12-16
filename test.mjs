@@ -341,9 +341,11 @@ for(const scenario of ['comments','shared','revoke','mermaid','embedded'])test(s
         recorder.ondataavailable=e=>chunks.push(e.data)
         const done=new Promise(resolve=>recorder.onstop=resolve)
         recorder.start()
-        for(let i=0;i<20;i++){
+        for(let i=0;i<32;i++){
           ctx.fillStyle=i<10?'red':'blue'
           ctx.fillRect(0,0,320,180)
+          ctx.fillStyle='white'
+          ctx.fillRect(i*9,0,6,180)
           await new Promise(resolve=>setTimeout(resolve,50))
         }
         recorder.stop()
@@ -499,7 +501,7 @@ for(const scenario of ['comments','shared','revoke','mermaid','embedded'])test(s
   const [reviewNote]=await edit([{op:'comment',id:review.shapes[0].id,text:'Check alignment'}])
   await edit([{op:'reply',id:reviewNote.id,text:'Reviewed'}])
   await assert.rejects(add('Artist'),/Review access/)
-  for(const op of ['snapshot','delete','move','resolve','page','draw','unknown']){
+  for(const op of ['snapshot','delete','move','resolve','page','draw','navigate','unknown']){
     await assert.rejects(edit([{op:'inspect'},{op,id:reviewNote.id}]),/does not allow/)
   }
   const parent=source('Artist')
@@ -692,6 +694,22 @@ for(const scenario of ['comments','shared','revoke','mermaid','embedded'])test(s
   const [group]=await edit([{op:'group',ids:[one.id,two.id]}])
   await edit([{op:'ungroup',id:group.id},{op:'delete',ids:[one.id,two.id]}])
   await edit([{op:'page',text:'New'},{op:'renamePage',text:'Renamed'},{op:'switchPage',id:before.page}])
+  const [button,destination]=await edit([{op:'geo',text:'Send',as:'send'},{op:'frame',text:'Receipt',as:'receipt',x:700},{op:'navigate',id:'send',to:'receipt'}])
+  const destinationLink=b.getByRole('button',{name:'Preview Receipt',exact:true})
+  await edit([{op:'fit'}])
+  await b.getByRole('button',{name:'Fit board'}).first().click()
+  await destinationLink.waitFor()
+  await edit([{op:'update',id:button.id,text:'Confirm'}])
+  const [linkedButton]=await edit([{op:'inspect',ids:[button.id]}])
+  assert.equal(linkedButton.shapes[0].navigate,destination.id)
+  assert.equal(linkedButton.shapes[0].text,'Confirm')
+  await assert.rejects(edit([{op:'navigate',id:button.id,to:button.id}]))
+  await edit([{op:'navigate',id:button.id}])
+  await destinationLink.waitFor({state:'detached'})
+  await edit([{op:'navigate',id:button.id,to:destination.id}])
+  await destinationLink.waitFor()
+  await edit([{op:'delete',id:destination.id}])
+  await destinationLink.waitFor({state:'detached'})
   artist.abort()
   await assert.rejects(activeChild.inspect(),/Link this conversation/)
   await assert.rejects(edit([{op:'inspect'}]))

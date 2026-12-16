@@ -120,3 +120,5 @@
 .oc-embedded > .oc-board {contain-intrinsic-inline-size:720px}
 
 .oc-embedded.oc-widget {height:100%;min-height:320px}
+.oc-jump{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);border:2px solid var(--surface);background:var(--text,CanvasText);color:var(--bg,Canvas);width:28px;height:28px;padding:0 0 0 2px;border-radius:50%;cursor:pointer}
+.oc-jump:hover,.oc-jump:focus-visible{outline:2px solid var(--text,CanvasText);outline-offset:2px}

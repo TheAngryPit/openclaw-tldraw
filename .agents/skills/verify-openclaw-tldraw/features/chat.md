@@ -21,3 +21,5 @@ With explicit live-model authorization, also set $env:TERRA_TEN='1' before the t
 ## Image annotation
 
 Build with node build.mjs and run node native-test.mjs --annotation with loopback ports 31738 and 31739 free. Check proof/annotation.png for the selected image and overlaid stroke. Confirm both objects reached the other client. The synthetic vision provider must receive yellow background and dark stroke pixels in one image. Restore a copy and delete only the stroke. The image must remain. This checks file selection, not reading an unsent chat attachment.
+
+Build and run node native-test.mjs --prototype on the same isolated ports. Verify denied access before invitation, image delivery, both directions in two browser contexts and a second chat turn that preserves the linked shape ID. With an authorized Codex subscription, --terra-revision asks Terra to revise the scripted prototype. Use --terra instead for guided generation and revision. Only the synthetic selection and the whiteboard tool definition go to the model for generation. The adapter supplies the layout constraints and final acknowledgments.

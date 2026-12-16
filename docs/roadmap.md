@@ -86,9 +86,9 @@ Flowcharts, state diagrams, sequences and mind maps passed paste, sync, undo and
 
 Editable claim, source and counterexample. A peer opened an intercepted HTTPS fixture with its fragment. Replacing and removing links and reopening a background citation after restart passed.
 
-## 22. Sketch to prototype (Planned)
+## 22. Sketch to prototype (Partial)
 
-Pass a selected sketch to an agent, preview the result and iterate from annotations.
+A selected Checkout sketch reached a test provider. Terra 6.1 produced linked Cart and Confirmed frames with guided layout constraints. Two browsers navigated both ways. In a separate run Terra revised a scripted prototype through a constrained adapter. Both clients saw Pay now on the original shape and followed its preserved link. Direct provider use, visual markup interpretation and coding handoff remain unverified.
 
 ## 23. Visual workflows (Planned)
 

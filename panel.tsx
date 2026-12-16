@@ -133,6 +133,27 @@ function AgentAvatar({host,id}:{host:ControlUiHost,id:string}){
   return <span className="oc-avatar" data-initial={Array.from(id)[0]?.toUpperCase()} style={{background:agentColor(id)}} ref={node}/>
 }
 
+function PrototypeLinks({editor}:{editor:Editor}){
+  const links=useValue('prototype links',()=>{
+    const page=editor.getCurrentPageShapeIds()
+    return editor.getRenderingShapes().flatMap(({shape})=>{
+      const target=shape.meta.prototypeTarget
+      if(shape.type!=='geo'||typeof target!=='string'||!page.has(target as typeof shape.id))return []
+      const frame=editor.getShape(target as typeof shape.id)
+      const box=editor.getShapePageBounds(shape)
+      if(!box||frame?.type!=='frame'||!editor.getViewportPageBounds().collides(box))return []
+      const point=editor.pageToViewport({x:box.maxX,y:box.center.y})
+      return [{id:shape.id,frame:frame.id,name:frame.props.name,point}]
+    })
+  },[editor])
+  return <div className="oc-pointers">{links.map(({id,frame,name,point})=>
+    <button key={id} data-source={id} className="oc-jump" style={{left:point.x,top:point.y}} aria-label={'Preview '+name} title={'Preview '+name}
+      onClick={()=>{
+        const bounds=editor.getShapePageBounds(frame)
+        if(bounds)editor.zoomToBounds(bounds,{inset:Math.min(160,editor.getViewportScreenBounds().width/4)})
+      }}>▶</button>)}</div>
+}
+
 function AgentPointers({editor,host,cursors}:{editor:Editor,host:ControlUiHost,cursors:Cursor[]}){
   const positions=useValue('agent pointers',()=>cursors
     .filter(c=>c.page===editor.getCurrentPageId())
@@ -339,6 +360,7 @@ function ConnectedBoard({watchOnly,canGrant=true,comment,resume,boardId,choose,h
     </header>
     {editor && online && !readOnly && canGrant && <div className="oc-tools"><Controls key={view} {...{boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,agent}}/></div>}
     <div className="oc-canvas">
+      {online && editor && <PrototypeLinks editor={editor}/>}
       {online && editor && <AgentPointers editor={editor} host={host} cursors={cursors}/>}
       <div className="oc-presence" role="status">{activity.map(item=>
         <span key={item.job}><AgentAvatar host={host} id={item.name}/>

@@ -11,9 +11,9 @@ mkdirSync('proof',{recursive:true})
 const port=31738
 const token=randomBytes(32).toString('hex')
 const cfg=join(dir,'openclaw.json')
-writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31739/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example',...(process.argv.includes('--annotation')?{input:['text','image']}:{})}]}}},agents:{defaults:{model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[process.env.TLDRAW_LAB_PACKAGE||join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
+writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31739/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example',...((process.argv.includes('--annotation')||process.argv.includes('--prototype'))?{input:['text','image']}:{})}]}}},agents:{defaults:{model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[process.env.TLDRAW_LAB_PACKAGE||join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
 const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
-const cli=join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
+const cli=process.env.TLDRAW_TEST_CLI||join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
 const child=spawn(process.execPath,[cli,'gateway','run','--port',String(port),'--bind','loopback'],{env,windowsHide:true})
 const log=()=>{}
 child.stdout.on('data',log);child.stderr.on('data',log)
@@ -53,7 +53,9 @@ try {
    }
    await p.keyboard.press('Escape')
  }
- if(process.argv.includes('--annotation')){
+ if(process.argv.includes('--prototype')){
+   await (await import('./prototype-test.mjs')).run(a,b,shape)
+ }else if(process.argv.includes('--annotation')){
    await (await import('./annotation-test.mjs')).run(a,b)
  }else{
  await shape(a,'r',75,110,260,90,'Idea')

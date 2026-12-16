@@ -51,9 +51,19 @@ Read-only participants need a Gateway with [session read authority](https://gith
 
 A tldraw.com link opens a separately hosted file. Its owner controls sharing on tldraw.com. Local board roles do not grant access there.
 
+## Sketch to prototype
+
+1. Select the rough drawing. Under **Agents**, grant **This conversation** full board access if you trust the agent to edit the board. Keep the board open.
+2. Enter optional instructions such as “Make a checkout flow and give me a way back.” Click **Make prototype**. This saves a version and sends a PNG of your selection, the selected shape IDs and your instructions to the conversation. Use a vision model with access to `whiteboard_draw`.
+3. Click the play marker on a linked shape to focus its destination frame. Each participant can explore independently. Select the frame or a linked button together with your markup, describe the change and click **Revise prototype**.
+
+These are editable tldraw shapes. The links move the camera within the current page. They never submit a form, run generated JavaScript or charge a customer.
+
+![Cart frame generated from a Checkout sketch in the guided Terra test](docs/prototype.png)
+
 ## Roadmap
 
-The [full roadmap](docs/roadmap.md) tracks 20 completed items, 5 in progress and 5 planned. These are priorities for discussion, with no release dates attached.
+The [full roadmap](docs/roadmap.md) tracks 20 completed items, 6 in progress and 4 planned. These are priorities for discussion, with no release dates attached.
 
 | Stage | What we want people to do |
 | --- | --- |

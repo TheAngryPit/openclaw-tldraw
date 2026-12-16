@@ -22,7 +22,7 @@ function describe(editor:Editor,s:TLShape){
     links:editor.getBindingsFromShape(s.id,'arrow').map(b=>({end:b.props.terminal,id:b.toId})),
     url:s.type==='geo'&&s.props.url?s.props.url:undefined,
     geometry:'geo'in s.props?s.props.geo:undefined,color:'color'in s.props?s.props.color:undefined,
-    thread:s.meta.thread,selected:editor.getSelectedShapeIds().includes(s.id)}
+    navigate:s.meta.prototypeTarget,thread:s.meta.thread,selected:editor.getSelectedShapeIds().includes(s.id)}
 }
 
 export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy:string){
@@ -150,6 +150,13 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
           requireValue(id,'Specify id or ids')
           const shape=editor.getShape(id)!
           switch(op){
+            case 'navigate':{
+              requireValue(shape.type==='geo','Use a geo button')
+              const target=a.to===undefined?null:resolve(a.to)
+              requireValue(!target||editor.getShape(target)?.type==='frame','Choose a frame on this page')
+              editor.updateShape({id,type:'geo',meta:{prototypeTarget:target}})
+              break
+            }
             case 'update':{
               const props:Record<string,unknown>={...style}
               if(a.url!==undefined){requireValue(shape.type==='geo','Attach references to geo shapes');props.url=sourceUrl(a.url)}
