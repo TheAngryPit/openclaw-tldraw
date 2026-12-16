@@ -29,6 +29,14 @@ const config=direct?{
   plugins:{allow:['openai','codex','tldraw'],load:{paths:[join(process.cwd(),'release')]},
     entries:{openai:{enabled:true},codex:{enabled:true,config:{appServer:{homeScope:'user'}}},tldraw:{enabled:true}}}
 }:{tools:{toolSearch:false,alsoAllow:show?['whiteboard_show','whiteboard_draw']:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31879/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{list:team.map(id=>({id,default:id==='main'})),defaults:{...(ten?{maxConcurrent:10,...(native?{subagents:{maxConcurrent:10,maxChildrenPerAgent:10}}:{})}:{}),model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}
+const card=process.argv.includes('--inline-card')
+if(card){
+  assert.ok(show&&!auto,'Use --show-board --inline-card')
+  const review=(await import('./consumer-fixture.mjs')).prepareConsumer(dir,config.plugins.load.paths[0])
+  config.plugins.allow.push('design-review')
+  config.plugins.load.paths.push(review)
+  config.plugins.entries['design-review']={enabled:true}
+}
 writeFileSync(cfg,JSON.stringify(config))
 const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
 if(direct){env.CODEX_HOME=process.env.CODEX_HOME||join(process.env.USERPROFILE,'.codex');mkdirSync(config.agents.defaults.workspace,{recursive:true})}
@@ -116,6 +124,22 @@ try {
    await input.press('Enter')
    const board=page.locator('[data-plugin-inline-view] .oc-board [data-live=true]').first()
    await board.waitFor({timeout:240000})
+   const inline=page.locator('[data-plugin-inline-view]').filter({has:page.locator('.oc-board')}).first()
+   if(card){
+     await inline.getByRole('button',{name:'Library',exact:true}).click()
+     await page.getByRole('button',{name:'Review card',exact:true}).click()
+     const peer=await browser.newPage()
+     await peer.goto(origin+'/?session=agent:main:main#token='+token)
+     const peerBoard=peer.locator('[data-plugin-inline-view] .oc-board').first()
+     await peerBoard.getByRole('button',{name:'Approve design'}).waitFor()
+     await page.bringToFront()
+     await inline.getByRole('button',{name:'Approve design'}).click()
+     await peerBoard.getByRole('button',{name:'Reopen review'}).waitFor()
+     console.log('Approval reached a second thread client')
+     await inline.getByRole('button',{name:'Reopen review'}).waitFor()
+     await page.screenshot({path:'proof/inline-card.png'})
+     console.log('Approved inside thread')
+   }
    if(auto){
      const drawing=page.locator('[data-plugin-inline-view] .tl-shape[data-shape-type=geo]')
      await drawing.nth(2).waitFor()
@@ -136,7 +160,15 @@ try {
    await page.reload()
    await board.waitFor()
    if(auto)await page.locator('[data-plugin-inline-view] .tl-shape[data-shape-type=geo]').nth(2).waitFor()
-   if(!auto)await page.screenshot({path:'proof/show-board.png'})
+   if(card){
+     await inline.getByRole('button',{name:'Reopen review'}).click().catch(async error=>{
+       await page.screenshot({path:'proof/card-reload.png'})
+       throw error
+     })
+     await inline.getByRole('button',{name:'Approve design'}).waitFor()
+     console.log('Reopened inline after reload')
+   }
+   if(!auto&&!card)await page.screenshot({path:'proof/show-board.png'})
    console.log('Live board visible after reload')
  }else{
  async function open(record=false){

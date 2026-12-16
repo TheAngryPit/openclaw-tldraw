@@ -22,7 +22,7 @@ export const model=createServer(async(req,res)=>{
    const tools=body.tools.map(t=>t.function).filter(t=>t.name.startsWith('whiteboard_'))
    if(!messages.some(m=>m.includes(showPrompt)))throw Error('Missing test prompt')
    const {ask}=await import('./terra-ask.mjs')
-   selection=await ask('board','Choose a single tool for this request. Return {"name":"...", "arguments":{}}. Request: '+showPrompt+' Tools: '+JSON.stringify(tools))
+   selection=process.argv.includes('--inline-card')?{name:'whiteboard_show',arguments:{}}:await ask('board','Choose a single tool for this request. Return {"name":"...", "arguments":{}}. Request: '+showPrompt+' Tools: '+JSON.stringify(tools))
    if(selection.name!=='whiteboard_show'||!tools.some(t=>t.name===selection.name))throw Error('Unexpected tool selection')
    console.log('Selected',selection.name)
  }
