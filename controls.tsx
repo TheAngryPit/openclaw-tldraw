@@ -1,3 +1,4 @@
+import {pointAt} from './editor'
 import {useEffect, useState, useRef} from 'react'
 import {useValue, type Editor, renderPlaintextFromRichText} from 'tldraw'
 import type {ControlUiHost,ControlUiComposerHandle,ControlUiSession} from 'openclaw/plugin-sdk/control-ui'
@@ -11,6 +12,36 @@ export type Drafts=Map<string,ControlUiComposerHandle>
 export function Controls({boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,agent}:{
  boardId:string,title:string,backgroundMode?:string,until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts
 }){
+ const [pointing,setPointing]=useState(false)
+ const [target,setTarget]=useState<string>()
+ const current=useValue('pointed object',()=>editor.getOnlySelectedShapeId(),[editor])
+ useEffect(()=>{
+   if(target&&current!==target){
+     pointAt(editor)
+     setTarget(undefined)
+   }
+ },[current,editor,target])
+ useEffect(()=>()=>pointAt(editor),[editor,view])
+ useEffect(()=>{
+   if(!pointing)return
+   const container=editor.getContainer()
+   function tap(e:PointerEvent){
+     if(!e.isPrimary||e.button!==0||!(e.target instanceof Element)||!e.target.closest('.tl-canvas'))return
+     e.preventDefault()
+     e.stopImmediatePropagation()
+     const point=editor.screenToPage({x:e.clientX,y:e.clientY})
+     const shape=editor.getShapeAtPoint(point,{hitInside:true,margin:4/editor.getZoomLevel()})
+     if(!shape){setNotice('Tap a shape to point at it.');return}
+     editor.setCurrentTool('select')
+     editor.select(shape.id)
+     pointAt(editor,shape.id)
+     setTarget(shape.id)
+     setNotice('')
+     setPointing(false)
+   }
+   container.addEventListener('pointerdown',tap,true)
+   return ()=>container.removeEventListener('pointerdown',tap,true)
+ },[editor,pointing])
  const [permission,setPermission]=useState(backgroundMode??'notes')
  const [expires,setExpires]=useState(until)
  useEffect(()=>{
@@ -136,6 +167,13 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
     event.target.value=''
     if(file)void annotate(file)
   }}/>
+  <button aria-pressed={pointing||!!target} title="Point out a shape to an invited conversation. Requires Review or Full access on this screen." onClick={()=>{
+    pointAt(editor)
+    setTarget(undefined)
+    setNotice('')
+    setPointing(!target&&!pointing)
+  }}>{target?'Clear point':pointing?'Cancel point':'Point'}</button>
+  {pointing&&<span role="status">Tap a shape</span>}
   <button disabled={busy} onClick={()=>picker.current?.click()} title="Add an image to this shared board">Annotate image</button>
   {selected.length>0&&<button disabled={busy} onClick={()=>sendImage()} title="Save a board version and send the selection to this chat">Send PNG to chat</button>}
   {notice&&<span role="status">{notice}</span>}

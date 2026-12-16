@@ -55,6 +55,14 @@ Read-only participants need a Gateway with [session read authority](https://gith
 
 A tldraw.com link opens a separately hosted file. Its owner controls sharing on tldraw.com. Local board roles do not grant access there.
 
+## Point from a second screen
+
+1. Open the same session board on both devices. On the drawing device choose **Agents → This conversation → Review and comment**. Use **Full access** only for edits. Leave the other screen unlinked.
+2. Tap **Point**, then tap a shape with the Pencil, a finger or a mouse. Leave the shape selected and the board open. Ask in chat or in a Talk client that consults that session's agent, “What does this one say?”
+3. **Clear point** removes the reference. Changing selection also clears it. Linking two live editors to the same conversation makes the reference ambiguous. Unlink one and retry.
+
+The reference belongs to the linked editor. Anyone able to direct the invited conversation can ask about it. It does not identify a speaker. The tool reads the current shape ID, text, geometry and related shape metadata, without sending a screenshot or microphone data. Existing access policy applies. A Talk client that does not consult the agent or excludes `whiteboard_draw` cannot resolve a point.
+
 ## Sketch to prototype
 
 1. Select the rough drawing. Under **Agents**, grant **This conversation** full board access if you trust the agent to edit the board. Keep the board open.

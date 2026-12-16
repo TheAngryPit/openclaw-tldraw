@@ -128,4 +128,4 @@ Terra 6.1 chose whiteboard_draw and whiteboard_show from a catalog of Gateway to
 
 ## 32. Second screen and pen input (Partial)
 
-A Chromium pen stroke with varying pressure reached a viewer from an inline editor at 1024 × 768. Test the physical Pencil and palm rejection on iPadOS, session dashboard access and Talk Mode with selected objects across devices. Check for an official tldraw notes integration before planning live sync.
+A Chromium pen stroke with varying pressure reached a viewer from an inline editor at 1024 × 768. Point resolved Research while another browser pointed to Launch. Core 9d57c9e7a69 passed a synthetic transcript and consult event through its Talk controller. An adapter ran Terra 6.1 against the plugin test and returned Research to the mock voice bridge in 79 seconds. The adapter supplies the link between the controller and the browser fixture. Verify physical Pencil, palm rejection, direct session routing, microphone, speech playback and latency on iPadOS. Check for an official tldraw notes integration before planning live sync.

@@ -25,6 +25,12 @@ function describe(editor:Editor,s:TLShape){
     navigate:s.meta.prototypeTarget,thread:s.meta.thread,selected:editor.getSelectedShapeIds().includes(s.id)}
 }
 
+const targets=new WeakMap<Editor,TLShapeId>()
+export function pointAt(editor:Editor,id?:TLShapeId){
+  targets.delete(editor)
+  if(id)targets.set(editor,id)
+}
+
 export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy:string){
   const refs=new Map<string,TLShapeId>()
   const items:unknown[]=[]
@@ -34,6 +40,14 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
     const id=refs.get(ref??'')??ref as TLShapeId
     requireValue(id&&editor.getCurrentPageShapeIds().has(id),'Unknown shape on this page')
     return id
+  }
+  if(steps.some(a=>a.op==='reference')){
+    requireValue(steps.length===1,'Request the pointed object separately')
+    const id=targets.get(editor)
+    const shape=id&&editor.getShape(id)
+    requireValue(shape&&editor.getCurrentPageShapeIds().has(shape.id)&&editor.getOnlySelectedShapeId()===id,
+      'No pointed object. Ask the speaker to use Point and tap a shape on the linked screen.')
+    return {items:[{page:page(),shape:describe(editor,shape)}]}
   }
   if(steps.some(a=>a.op==='snapshot')){
     requireValue(steps.length===1,'Request snapshot separately')

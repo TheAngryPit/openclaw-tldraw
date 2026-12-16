@@ -145,6 +145,10 @@ export function collaboration(api) {
         throw new ToolAuthorizationError('Link this conversation to exactly one board with active permission.')
       if(steps){
         const eligible=candidates.filter(v=>permits(v.invites.get(source).mode,steps))
+        if(Array.isArray(steps)&&steps.some(step=>step?.op==='reference')){
+          if(steps.length!==1||eligible.length!==1)throw new ToolAuthorizationError('Point on one open board with Review or Full access. Only link one screen to this conversation.')
+          return executeEditor(eligible[0],source,ctx,steps,signal)
+        }
         const worker=candidates.find(v=>v.invites.get(source).mode==='browser')
         if(!eligible.length && worker){
           if(!Array.isArray(steps)||!steps.length||steps.length>50||JSON.stringify(steps).length>64000)throw Error('Invalid editor batch.')

@@ -1,5 +1,11 @@
 # Board beside chat
 
+## Point and Talk
+
+Build the plugin with `node build.mjs`, then run `node --test --test-name-pattern="Talk reference" test.mjs`. Inspect proof/point.png. Verify different taps on two screens, no fallback to another person's point, denial with two linked screens, clear, repoint, review-only access and revocation. Set TLDRAW_LIVE_REFERENCE=1 for the optional Terra adapter using synthetic text. This does not test the microphone.
+
+For device proof, open the same board on iPad and desktop. Grant Review only on iPad. Point at a randomly labelled shape with Pencil. Ask via desktop Talk without saying its label. Confirm the spoken response, then clear the point and check the next request asks for clarification. Check that handwriting still works after leaving Point.
+
 ## Sub-features
 Keep the chosen drawing beside its conversation.
 
