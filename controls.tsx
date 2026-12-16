@@ -180,7 +180,7 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
     if(modes[sessionKey]!=='full'){setExpanded(true);setError('Give This conversation full board access to create a prototype.');return}
     void sendImage(true)
   }} title="Save a version and send this selection to the conversation agent">{revising?'Revise prototype':'Make prototype'}</button>}
-  {selected.length>0&&<BoardActions editor={editor} host={host} sessionKey={sessionKey}/>}
+  {selected.length>0&&<BoardActions editor={editor} drafts={drafts} sessionKey={sessionKey}/>}
   <button disabled={!selected.length} onClick={share}>To chat{selected.length?' · '+selected.length:''}</button>
   <button aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);setError('')}}>Agents · {linked.length}</button>
   {expanded&&<aside className="oc-invite" aria-label="Agent permissions" onKeyDown={e=>{if(e.key==="Escape"){(e.currentTarget.previousElementSibling as HTMLElement)?.focus();setExpanded(false)}}}>

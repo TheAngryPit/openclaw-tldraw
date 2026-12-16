@@ -65,7 +65,7 @@ The reference belongs to the linked editor. Anyone able to direct the invited co
 
 ## Visual workflows
 
-Select labelled cards and the arrows between them, or select a grouped Mermaid flowchart. Choose **Review workflow**. Read the ordered steps and prerequisites, then choose **Run workflow** to send them to the conversation agent. The arrow's start precedes its end. Use plain arrows. Conditions, loops and separate per-step tool bindings are not supported. The agent handles execution under its existing permissions. A send confirmation only means the chat accepted the request.
+Select labelled cards and the arrows between them, or select a grouped Mermaid flowchart. Choose **Workflow to chat** alongside the conversation. OpenClaw shows an editable draft proposal with your current text and a snapshot of the steps in dependency order. Use or dismiss the proposal, then edit and send from chat when ready. Changes on the board do not update a pending draft. Use plain arrows. Conditions, loops and separate per-step tool bindings are not supported.
 
 ## Project checklist
 
@@ -79,7 +79,7 @@ Create **Project checklist** from Library. Select a card and use **Mark done** o
 
 These are editable tldraw shapes. The links move the camera within the current page. They never submit a form, run generated JavaScript or charge a customer.
 
-4. Select a shape on the page and use **Copy screens** to copy JSON for all frames and their direct children, including coordinates and navigation targets. Review the data before sharing. This is a layout reference, not runnable application code.
+4. Select a shape on the page and use **Screens to chat** to propose the layout in the conversation, or **Copy screens** to copy JSON for all frames and their direct children, including coordinates and navigation targets. Review the data before sharing. This is a layout reference, not runnable application code.
 
 ![Cart frame generated from a Checkout sketch in the guided Terra test](docs/prototype.png)
 

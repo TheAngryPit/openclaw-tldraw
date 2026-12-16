@@ -38,7 +38,33 @@ try {
  const a=await open(), b=await open()
  console.log('Both boards live')
 
- if(process.argv.includes('--prototype')){
+ if(process.argv.includes('--workflow')){
+   await a.bringToFront()
+   const input=a.locator('textarea:visible,[contenteditable=true]:visible').last()
+   await input.fill('Which step should we start with?')
+   await a.getByRole('button',{name:'Library',exact:true}).first().click()
+   await a.getByLabel('Title',{exact:true}).fill('Decision map')
+   await a.getByLabel('Template',{exact:true}).selectOption('flow')
+   await a.getByRole('button',{name:'Create board',exact:true}).first().click()
+   await a.getByText('Decision',{exact:true}).first().waitFor({state:'attached'})
+   await a.getByRole('button',{name:'Fit board'}).first().click()
+   await a.locator('.tl-canvas').first().click({position:{x:70,y:110}})
+   await a.keyboard.press('Control+a')
+   const attach=a.getByText('Workflow to chat',{exact:true})
+   await attach.click()
+   try{
+     await a.getByText(/Workflow from whiteboard/i).first().waitFor({timeout:8000})
+     await a.screenshot({path:'proof/native-proposal.png'})
+     await a.getByRole('button',{name:/Dismiss/i}).first().click({timeout:5000})
+     const draft=()=>input.evaluate(el=>el.value??el.innerText)
+     if((await draft()).trim()!=='Which step should we start with?')throw Error('Dismiss changed draft')
+     await attach.click()
+     await a.getByRole('button',{name:/^Use\b/i}).first().click({timeout:5000})
+     await a.waitForFunction(()=>[...document.querySelectorAll('textarea,[contenteditable=true]')].some(el=>(el.value??el.innerText).includes('after 1')))
+     console.log('Accepted draft',await draft())
+     await a.screenshot({path:'proof/native-accepted.png'})
+   }finally{await a.screenshot({path:'proof/native-workflow.png'})}
+ }else if(process.argv.includes('--prototype')){
    await (await import('./prototype-test.mjs')).run(a,b,shape)
  }else if(process.argv.includes('--annotation')){
    await (await import('./annotation-test.mjs')).run(a,b)

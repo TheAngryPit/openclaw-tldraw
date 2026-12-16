@@ -125,6 +125,9 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
         openPanel(id,props){window.view=panel.mount(document.querySelector('main'),{props})}
       }}
       plugin.activate(host)
+      window.attachDraft=key=>action.attach({sessionKey:key,signal:new AbortController().signal,composer:{
+        draft:'Keep my draft',propose:async(text,options)=>{window.proposal={text,...options};return 'dismissed'}
+      }})
       window.embed=(kind,props)=>{
         window.view.dispose()
         if(kind==='inline')document.querySelector('main').style.width='fit-content'
@@ -233,14 +236,16 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
         const sent=[]
         handlers.set('chat.send',({params,respond})=>{sent.push(params);respond(true,{})})
         await a.keyboard.press('Control+a')
-        await a.getByText('Review workflow',{exact:true}).click({timeout:5000})
-        await a.getByText('After 1',{exact:true}).waitFor({timeout:3000})
+        const attach=a.getByText('Workflow to chat',{exact:true})
+        await a.evaluate(()=>window.attachDraft('Other'))
+        await attach.click()
+        await a.getByText(/Open this board alongside/).waitFor({timeout:3000})
+        await a.evaluate(()=>window.attachDraft(location.pathname.slice(1)))
+        await attach.click()
+        const proposal=await a.evaluate(()=>window.proposal)
+        assert.ok(proposal.text.startsWith('Keep my draft'))
+        assert.ok(proposal.text.endsWith('1. "Plan"\n2. "Build" (after 1)'))
         assert.equal(sent.length,0)
-        await a.screenshot({path:'proof/workflow-preview.png'})
-        await a.getByText('Run workflow',{exact:true}).click()
-        await a.getByText('Workflow sent to chat.').waitFor({timeout:3000})
-        assert.equal(sent.length,1)
-        assert.deepEqual(JSON.parse(sent[0].message.split('\n').at(-1)),[{step:1,label:'Plan',after:[]},{step:2,label:'Build',after:[1]}])
         await a.locator('.tl-container').first().focus()
       }
       await a.screenshot({path:'proof/mermaid-'+kind+'.png'})
@@ -266,7 +271,7 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
     await paste('flowchart LR\nA[Plan] --> B[Build]\nB --> A')
     await a.locator('.tl-shape[data-shape-type=arrow]').nth(1).waitFor({state:'attached'})
     await a.keyboard.press('Control+a')
-    await a.getByText('Review workflow',{exact:true}).click()
+    await a.getByText('Workflow to chat',{exact:true}).click()
     await a.getByText('Remove the loop before running this workflow.').waitFor({timeout:5000})
     assert.equal(await a.getByText('Run workflow',{exact:true}).count(),0)
     await a.locator('.tl-container').first().focus()

@@ -92,7 +92,7 @@ A selected Checkout sketch reached a test provider. Terra 6.1 produced linked Ca
 
 ## 23. Visual workflows (Partial)
 
-Grouped Mermaid Plan → Build passed review and explicit dispatch through a browser test with a mock chat endpoint. Per-step tool bindings, execution receipts and a live agent run remain pending.
+Decision flow opened a native Control UI composer proposal on an isolated Gateway. Dismiss kept the draft. Use appended three steps and prerequisites without sending. Grouped Mermaid and cycle checks passed in the browser fixture. Native run tracking and a live agent run remain pending.
 
 ## 24. Hosted agent editing (Planned)
 
