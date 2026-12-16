@@ -121,3 +121,11 @@ Last priority. Native child execution works. A test provider assigns the slots a
 ## 30. Embedded boards in chat and dashboards (Done)
 
 Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw the same two rectangles. The viewer could not draw. The native dashboard on the PR Gateway showed two matching editor strokes and no viewer stroke in a 444 x 392 widget. The pen toolbar and R shortcut worked without typing into chat. Terra 6.1 chose whiteboard_show via a test adapter. The Gateway executed it and Chrome restored the live board after reload. The adapter supplied the final text. Direct provider integration remains untested.
+
+## 31. Natural board selection (Partial)
+
+Terra 6.1 chose whiteboard_draw and whiteboard_show from a catalog of Gateway tools including show_widget. The request named no tool. A test adapter requested arguments separately, passed them through the Gateway and supplied the closing text. Chrome showed three connected stages inline and reloaded the live board. Test the direct provider and explicit preferences next.
+
+## 32. Second screen and pen input (Partial)
+
+A Chromium pen stroke with varying pressure reached a viewer from an inline editor at 1024 × 768. Test the physical Pencil and palm rejection on iPadOS, session dashboard access and Talk Mode with selected objects across devices. Check for an official tldraw notes integration before planning live sync.

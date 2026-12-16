@@ -1,4 +1,4 @@
-import {showPrompt,model,plans,completed} from './fixture.mjs'
+import {autoPrompt,showPrompt,model,plans,completed} from './fixture.mjs'
 import assert from 'node:assert/strict'
 await new Promise(resolve=>model.listen(31879,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
@@ -10,7 +10,8 @@ import {chromium} from 'playwright'
 const dir=mkdtempSync(join(tmpdir(),'oc-tldraw-'))
 mkdirSync('proof',{recursive:true})
 const native=process.env.NATIVE_TEAM==='1'
-const show=process.argv.includes('--show-board')
+const auto=process.argv.includes('--auto-board')
+const show=auto||process.argv.includes('--show-board')
 const ten=native||process.env.TERRA_TEN==='1'
 const team=native||show?['main']:ten?['main','scout','nova','atlas','pixel','luna','coral','wave','sky','ember']:['main','scout']
 const port=31878
@@ -36,14 +37,45 @@ try {
  if(show){
    const page=await browser.newPage()
    await page.goto(origin+'/?session=agent:main:main#token='+token)
+   if(auto){
+     await page.locator('[aria-label*=Whiteboard]').first().click()
+     await page.locator('.oc-board [data-live=true]').waitFor()
+     await page.getByText('Agents · 0').first().click()
+     await page.getByText('Allow diagrams for 15 minutes').click()
+     await page.getByText(/^Stop diagrams/).waitFor()
+     await page.getByText('Done',{exact:true}).filter({visible:true}).first().click()
+     const close=page.locator('[aria-label*="Close" i],[title*="Close" i]').filter({visible:true})
+     const button=close.and(page.locator('[aria-label*="Whiteboard" i],[title*="Whiteboard" i]'))
+     if(await button.count())await button.first().click()
+     else await page.mouse.click(1078,22)
+     await page.locator('.tl-canvas').first().waitFor({state:'detached'})
+   }
    const input=page.locator('textarea:visible,[contenteditable=true]:visible').last()
-   await input.fill(showPrompt)
+   await input.fill(auto?autoPrompt:showPrompt)
    await input.press('Enter')
    const board=page.locator('[data-plugin-inline-view] .oc-board [data-live=true]').first()
-   await board.waitFor({timeout:120000})
+   await board.waitFor({timeout:240000})
+   if(auto){
+     const drawing=page.locator('[data-plugin-inline-view] .tl-shape[data-shape-type=geo]')
+     await drawing.nth(2).waitFor()
+     await page.locator('[data-plugin-inline-view] .tl-shape[data-shape-type=arrow]').nth(1).waitFor()
+     await page.locator('[data-plugin-inline-view] .tlui-style-panel:visible').first().waitFor({state:'hidden'})
+     await page.waitForFunction(()=>{
+       const root=document.querySelector('[data-plugin-inline-view] .tl-canvas')
+       if(!root)return false
+       const box=root.getBoundingClientRect()
+       return [...root.querySelectorAll('.tl-shape[data-shape-type=geo]')].every(el=>{
+         const r=el.getBoundingClientRect()
+         return r.top>=box.top+40&&r.bottom<=box.bottom-100&&r.left>=box.left&&r.right<=box.right
+       })
+     })
+     console.log('Inline drawing',await drawing.allTextContents())
+     await page.screenshot({path:'proof/auto-board.png'})
+   }
    await page.reload()
    await board.waitFor()
-   await page.screenshot({path:'proof/show-board.png'})
+   if(auto)await page.locator('[data-plugin-inline-view] .tl-shape[data-shape-type=geo]').nth(2).waitFor()
+   if(!auto)await page.screenshot({path:'proof/show-board.png'})
    console.log('Live board visible after reload')
  }else{
  async function open(record=false){

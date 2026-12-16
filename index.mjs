@@ -20,7 +20,8 @@ export default {
     })
     if(typeof api.inlineView==='function')api.registerTool({
       name:'whiteboard_show',label:'Show session whiteboard',
-      description:'Show the live whiteboard in this chat when requested. Omit boardId for the main board. This grants no agent drawing access.',
+      description:(api.pluginConfig?.suggestions==='explicit'?'Use only when the user requests a whiteboard or /tldraw. ':'Prefer a live tldraw board for collaborative brainstorming, editable diagrams, sketches and prototypes unless the user prefers another format. ')+
+        'Show the session board inline in chat. For new drawings also call whiteboard_draw in this turn. Reuse the same boardId, default main. Showing grants no drawing access.',
       parameters:{type:'object',additionalProperties:false,properties:{boardId:{type:'string',pattern:'^(main|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$'}}},
       async execute(_id,{boardId='main'}){
         return api.inlineView('board',{boardId},{version:1,summary:'Session whiteboard. Open Whiteboard in the conversation to view it.'})

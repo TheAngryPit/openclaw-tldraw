@@ -2,6 +2,7 @@
   "id": "tldraw",
   "name": "tldraw",
   "description": "Collaborative session whiteboards",
+  "skills": ["./skills"],
   "uiCapabilities": ["page", "panel", "action", "inline", "widget"],
   "controlUi": {
     "entry": "dist/control-ui/index.js",
@@ -13,6 +14,11 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
+      "suggestions": {
+        "type": "string",
+        "enum": ["auto", "explicit"],
+        "description": "Guide the agent to suggest editable boards automatically or only when explicitly requested."
+      },
       "viewerAccess": {
         "type": "boolean",
         "description": "Enable read-only sessions on Gateways with the read authority SDK."

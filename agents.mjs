@@ -114,10 +114,14 @@ export function collaboration(api) {
     })
   }
 
-  api.registerTool(ctx=>({
+  api.registerTool(ctx=>{
+    const modes=[...views.values(),...background.values()].map(v=>v.invites.get(sourceKey(ctx))?.mode).filter(Boolean)
+    const diagramOnly=modes.includes('diagram')&&!modes.some(m=>['full','browser'].includes(m))
+    const schema=diagramOnly?{...actions,items:{...actions.items,properties:{...actions.items.properties,op:{type:'string',enum:['geo','arrow']}}}}:actions
+    return {
     name:'whiteboard_draw',label:'Draw on invited whiteboard',
-    description:guidance+' For parallel drawing on a full-access board, use native sessions_spawn in run mode. Give each child shared coordinates and ask it to call whiteboard_draw with actions. Inspect the combined result.',
-    parameters:{type:'object',additionalProperties:false,properties:{actions,
+    description:(api.pluginConfig?.suggestions==='explicit'?'Use only for requested whiteboards. ':'For editable group brainstorming and diagram requests use this with whiteboard_show in the same turn. ')+(diagramOnly?'Current grant only permits appending geo shapes with unique as aliases and arrow actions with from/to referencing those shapes in one batch. Use default styles, short single-line labels and compact boxes for the inline view. Omit as on arrows.':guidance+' For parallel drawing on a full-access board, use native sessions_spawn in run mode. Give each child shared coordinates and ask it to call whiteboard_draw with actions. Inspect the combined result.'),
+    parameters:{type:'object',additionalProperties:false,properties:{actions:schema,
       text:{type:'string',minLength:1,maxLength:320},x:{type:'integer',minimum:-100000,maximum:100000},y:{type:'integer',minimum:-100000,maximum:100000}
     }},
     async execute(_id,{text,x,y,actions:steps},signal){
@@ -182,6 +186,6 @@ export function collaboration(api) {
       }
       return {content:[{type:'text',text:'Note added.'}],details:{id:note.id}}
     }
-  }),{name:'whiteboard_draw'})
+  }},{name:'whiteboard_draw'})
   return {views,detach,background}
 }

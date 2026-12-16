@@ -32,6 +32,10 @@ flowchart LR
 
 ## Bring the board into chat
 
+Try “Map out Research, Build and Launch so we can rearrange the steps together.” The bundled tldraw skill guides the agent toward editable boards for collaborative work. Ask for `/tldraw` on hosts with skill commands. Set `plugins.entries.tldraw.config.suggestions` to `explicit` to discourage automatic suggestions. This guides the model and does not change permissions.
+
+For a new diagram, grant the conversation access under **Agents → Allow diagrams for 15 minutes**. You can close the panel. Keep a quick sketch in chat or open the same session board on a larger screen. Each participant can use their own viewport.
+
 On a host with inline plugin views, ask your agent to show the board using `whiteboard_show`. The message stores a board reference. Opening the conversation again loads the current drawing with your current permissions. Showing a board grants the agent no drawing rights.
 
 For a dashboard, use the plugin widget kind `tldraw:canvas` with `boardId` set to `main`. The host supplies the session. A widget without mutation access requests a read-only connection.

@@ -33,6 +33,7 @@
   },
   "private": true,
   "files": [
+    "skills",
     "dist",
     "index.mjs",
     "openclaw.plugin.json"

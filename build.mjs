@@ -1,6 +1,6 @@
 import {gzipSync} from 'node:zlib'
 import { build } from 'esbuild'
-import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 const fonts = 'node_modules/@tldraw/assets/fonts'
@@ -43,6 +43,8 @@ await mkdir('dist/control-ui',{recursive:true})
 for (const f of files) await writeFile(f.path,f.contents)
 await build({entryPoints:['index.mjs'],platform:'node',format:'cjs',define:{'import.meta.url':'undefined'},external:['openclaw/plugin-sdk/*'],bundle:true,outfile:'dist/server.cjs'})
 const pkg=JSON.parse(await readFile('package.json','utf8'))
+await mkdir('release/skills/tldraw',{recursive:true})
+await copyFile('skills/tldraw/SKILL.md','release/skills/tldraw/SKILL.md')
 await mkdir('release/dist/control-ui',{recursive:true})
 for(const f of files) await writeFile('release/dist/control-ui/'+basename(f.path),f.contents)
 await writeFile('release/server.cjs',await readFile('dist/server.cjs'))

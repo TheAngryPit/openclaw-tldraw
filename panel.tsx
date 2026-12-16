@@ -171,7 +171,7 @@ function captureView(editor:Editor,key:string){
   return {key,page:editor.getCurrentPageId(),camera:{x,y,z},selection:[...editor.getSelectedShapeIds()]}
 }
 type ResumeSlot={history:ReturnType<typeof navigationHistory>,last?:ReturnType<typeof captureView>}
-type Props = {watchOnly?:boolean,canGrant?:boolean,comment?:string,resume?:ResumeSlot,initialBoard?:string,host: ControlUiHost, sessionKey:string, central?:boolean,drafts:Drafts}
+type Props = {embedded?:boolean,watchOnly?:boolean,canGrant?:boolean,comment?:string,resume?:ResumeSlot,initialBoard?:string,host: ControlUiHost, sessionKey:string, central?:boolean,drafts:Drafts}
 function Board(props:Props) {
   const [boardId,choose]=useState(props.initialBoard||'main')
   const modeKey='oc-tldraw:hosted:'+props.sessionKey
@@ -208,7 +208,7 @@ function Participants({members,editor}:{members:Participant[],editor:Editor}){
     </li>)}</ul>
   </details>
 }
-function ConnectedBoard({watchOnly,canGrant=true,comment,resume,boardId,choose,host,sessionKey,central,drafts,openHosted,onFailure}:Props & {choose:(id:string)=>void,boardId:string,openHosted:()=>void,onFailure:(failed:boolean)=>void}) {
+function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId,choose,host,sessionKey,central,drafts,openHosted,onFailure}:Props & {choose:(id:string)=>void,boardId:string,openHosted:()=>void,onFailure:(failed:boolean)=>void}) {
   const resumeKey=useRef<string|undefined>(undefined)
   const [title,setTitle]=useState('Main')
   const [users]=useState(()=>({currentUser:atom<TLUser|null>("participant",null)}))
@@ -340,6 +340,36 @@ function ConnectedBoard({watchOnly,canGrant=true,comment,resume,boardId,choose,h
     setCursors(prev=>[...prev.filter(c=>c.name!==event.name),event])
     setTimeout(()=>setCursors(prev=>prev.filter(c=>c!==event)),4500)
   }, assets: media.store })
+  function fitEmbedded(canvas:Editor){
+    const bounds=canvas.getCurrentPageBounds()
+    if(!bounds)return
+    const {width,height}=canvas.getViewportScreenBounds()
+    const top=50,bottom=110
+    const z=Math.min(1,(width-48)/bounds.w,(height-top-bottom)/bounds.h)
+    if(z>0)canvas.setCamera({x:width/(2*z)-bounds.center.x,y:(height+top-bottom)/(2*z)-bounds.center.y,z})
+  }
+  useLayoutEffect(()=>{
+    if(!embedded||!editor||store.status!=='synced-remote')return
+    const container=editor.getContainer()
+    let frame=0
+    const observer=new ResizeObserver(()=>{
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(()=>{
+        if(editor.isDisposed)return
+        editor.updateViewportScreenBounds(container)
+        fitEmbedded(editor)
+      })
+    })
+    const events=['pointerdown','wheel','keydown']
+    const stop=()=>{
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      for(const event of events)container.removeEventListener(event,stop,true)
+    }
+    observer.observe(container)
+    for(const event of events)container.addEventListener(event,stop,true)
+    return stop
+  },[editor,embedded,store.status])
   if (store.status === 'error') return <div role="alert">Cannot join this board. Check your session access and reopen the panel.</div>
   const online = store.status === 'synced-remote' && store.connectionStatus === 'online'
   return <section className="oc-board" data-chat-autotype-exempt="">
@@ -347,6 +377,7 @@ function ConnectedBoard({watchOnly,canGrant=true,comment,resume,boardId,choose,h
       <span role="status" data-live={online}>{online ? 'Gateway live' : store.status === 'loading' ? 'Joining…' : 'Reconnecting…'}</span>
       <nav aria-label="Board actions">{online && editor && members.length>0 && <Participants members={members} editor={editor}/>}{online && editor && <Library key={view} {...{editor,host,sessionKey,view,boardId,readOnly,choose}}/>}
       {editor && online && <button aria-label="Fit board" title="Fit board" onClick={()=>{
+        if(embedded)return fitEmbedded(editor)
         const bounds=editor.getCurrentPageBounds()
         if(bounds)editor.zoomToBounds(bounds,{inset:Math.min(190,editor.getViewportScreenBounds().width*0.4)})
       }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 8h8v8H8z"/></svg></button>}
@@ -365,7 +396,7 @@ function ConnectedBoard({watchOnly,canGrant=true,comment,resume,boardId,choose,h
       <div className="oc-presence" role="status">{activity.map(item=>
         <span key={item.job}><AgentAvatar host={host} id={item.name}/>
           {item.name} <small>{item.state}</small></span>)}</div>
-      <Tldraw components={components} tools={commentTools} overrides={commentToolOverrides} onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
+      <Tldraw forceMobile={embedded} components={components} tools={commentTools} overrides={commentToolOverrides} onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
   </section>
 }
 
@@ -396,7 +427,7 @@ export default {
           return
         }
         root.render(<div className={widget?"oc-embedded oc-widget":"oc-embedded"}><Board key={JSON.stringify([sessionKey,id,watchOnly,canGrant])}
-          initialBoard={id} host={host} drafts={drafts} sessionKey={sessionKey} watchOnly={watchOnly} canGrant={canGrant}/></div>)
+          embedded initialBoard={id} host={host} drafts={drafts} sessionKey={sessionKey} watchOnly={watchOnly} canGrant={canGrant}/></div>)
       }
       return {render,dispose:()=>root.unmount()}
     }

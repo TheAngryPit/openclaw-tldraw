@@ -5,6 +5,7 @@ import {createServer} from 'node:http'
 const requested=new Set()
 export const completed=new Set()
 export const plans=new Map()
+export const autoPrompt='Let’s brainstorm our product launch. Map out Research, Build and Launch with their dependencies, so my team can move things around together right here.'
 export const showPrompt='Show the live whiteboard for this conversation here in chat. Do not edit it.'
 export const model=createServer(async(req,res)=>{
  let raw=''
@@ -24,6 +25,32 @@ export const model=createServer(async(req,res)=>{
    selection=await ask('board','Choose a single tool for this request. Return {"name":"...", "arguments":{}}. Request: '+showPrompt+' Tools: '+JSON.stringify(tools))
    if(selection.name!=='whiteboard_show'||!tools.some(t=>t.name===selection.name))throw Error('Unexpected tool selection')
    console.log('Selected',selection.name)
+ }
+ if(process.argv.includes('--auto-board')){
+   const sent=body.messages.some(m=>m.role==='tool')
+   let calls=[]
+   if(!sent){
+     const {ask}=await import('./terra-ask.mjs')
+     const offered=body.tools.map(t=>t.function)
+     console.log('Offered',offered.map(t=>t.name),'skill listed',body.messages.some(m=>String(m.content).includes('editable inline canvas')))
+     if(!messages.some(m=>m.includes(autoPrompt)))throw Error('Missing brainstorm request')
+     const catalog=offered.map(t=>({name:t.name,description:t.description?.slice(0,450)}))
+     const choice=await ask('route','Choose zero or more tool names for this user, or an empty list for prose. Return {"names":["..."]}. User: '+autoPrompt+' Available: '+JSON.stringify(catalog))
+     console.log('Selected',choice.names)
+     const selected=offered.filter(t=>choice.names.includes(t.name))
+     const prompt='Choose how best to respond, using zero or more available tools or just prose. Return JSON {"calls":[{"name":"...","arguments":{}}]}. User: '+autoPrompt+' Available: '+JSON.stringify(selected)
+     const result=await ask('choice',prompt)
+     console.log('Model chose',result.calls.map(c=>c.name))
+     calls=result.calls.map((c,index)=>{
+       if(!['whiteboard_draw','whiteboard_show'].includes(c.name)||!selected.some(t=>t.name===c.name))throw Error('Different tool chosen: '+c.name)
+       return {index,id:'call'+index,type:'function',function:{name:c.name,arguments:JSON.stringify(c.arguments)}}
+     })
+   }else console.log('Result',body.messages.filter(m=>m.role==='tool').map(m=>String(m.content).slice(0,145)))
+   res.writeHead(200,{'content-type':'text/event-stream'})
+   for(const [delta,finish_reason] of [[{role:'assistant'},null],[calls.length?{tool_calls:calls}:{content:'Done'},null],[{},calls.length?'tool_calls':'stop']]){
+     res.write('data: '+JSON.stringify({id:'auto',model:'example',object:'chat.completion.chunk',choices:[{index:0,delta,finish_reason}]})+'\n\n')
+   }
+   return res.end('data: [DONE]\n\n')
  }
  const thread=messages.flatMap(m=>m.match(/comment-thread:[a-zA-Z0-9_-]+/g)??[]).at(-1)
  console.log('User messages',messages.length,'mention',messages.some(m=>m.includes('shared whiteboard')),'thread',!!thread)

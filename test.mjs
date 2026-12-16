@@ -189,6 +189,19 @@ for(const scenario of ['comments','shared','revoke','mermaid','embedded'])test(s
     await b.locator('.tl-shape').first().waitFor({timeout:5000})
     assert.equal(await c.locator('.tl-shape').count(),0)
     await b.screenshot({path:'proof/embedded-widget.png'})
+    await a.setViewportSize({width:1024,height:768})
+    await a.locator('[data-testid="tools.draw"]:visible').first().click()
+    const pen=await a.context().newCDPSession(a)
+    for(let i=0;i<=31;i++){
+      await pen.send('Input.dispatchMouseEvent',{
+        type:i===0?'mousePressed':i===31?'mouseReleased':'mouseMoved',
+        pointerType:'pen',button:'left',buttons:i===31?0:1,clickCount:1,
+        x:160+i*5,y:310+20*Math.sin(i/5),force:i===31?0:0.2+i/50
+      })
+    }
+    await pen.detach()
+    await b.locator('.tl-shape[data-shape-type="draw"]').first().waitFor({state:'attached',timeout:5000})
+    await a.screenshot({path:'proof/inline-pen.png'})
     await b.evaluate(()=>window.view.update({host:null,props:{sessionKey:'B',widget:{name:'Board',props:{boardId:'../invalid'}},canMutate:false}}))
     await b.getByText('Invalid board reference.').waitFor()
     assert.equal(await b.locator('.tl-canvas').count(),0)
@@ -825,6 +838,9 @@ for(const scenario of ['comments','shared','revoke','mermaid','embedded'])test(s
   await assert.rejects(background.execute('remove',{actions:[{op:'delete',id:one.id}]}))
   await assert.rejects(background.execute('invalid',{actions:[{...actions[0],text:'Must roll back'},{op:'arrow',from:'a',to:one.id}]}))
   await assert.rejects(background.execute('invalid source',{actions:[{...actions[0],url:'https://user@example.org/'}]}),/HTTPS/)
+  const ops=context=>tool(context).parameters.properties.actions.items.properties.op.enum
+  assert.deepEqual(ops(ctx),['geo','arrow'])
+  assert.ok(ops({...ctx,sessionId:'unrelated'}).includes('inspect'))
   const diagram=await background.execute('append',{actions})
   assert.equal(diagram.details.items.length,3)
   const added=await background.execute('closed',{text:'After closing'})
