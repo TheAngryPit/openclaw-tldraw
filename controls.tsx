@@ -1,4 +1,4 @@
-import {pointAt} from './editor'
+import {pointAt,pointedShape} from './editor'
 import {useEffect, useState, useRef} from 'react'
 import {useValue, type Editor, renderPlaintextFromRichText} from 'tldraw'
 import type {ControlUiHost,ControlUiComposerHandle,ControlUiSession} from 'openclaw/plugin-sdk/control-ui'
@@ -13,12 +13,11 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
  boardId:string,title:string,backgroundMode?:string,until:number,agent?:string,editor:Editor,host:ControlUiHost,sessionKey:string,view:string,drafts:Drafts
 }){
  const [pointing,setPointing]=useState(false)
- const [target,setTarget]=useState<string>()
+ const target=useValue('point',()=>pointedShape(editor),[editor])
  const current=useValue('pointed object',()=>editor.getOnlySelectedShapeId(),[editor])
  useEffect(()=>{
-   if(target&&current!==target){
+   if(target&&current!==target&&pointedShape(editor)===target&&editor.getOnlySelectedShapeId()!==target){
      pointAt(editor)
-     setTarget(undefined)
    }
  },[current,editor,target])
  useEffect(()=>()=>pointAt(editor),[editor,view])
@@ -35,7 +34,6 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
      editor.setCurrentTool('select')
      editor.select(shape.id)
      pointAt(editor,shape.id)
-     setTarget(shape.id)
      setNotice('')
      setPointing(false)
    }
@@ -169,7 +167,6 @@ export function Controls({boardId,title,backgroundMode,until,editor,host,session
   }}/>
   <button aria-pressed={pointing||!!target} title="Point out a shape to an invited conversation. Requires Review or Full access on this screen." onClick={()=>{
     pointAt(editor)
-    setTarget(undefined)
     setNotice('')
     setPointing(!target&&!pointing)
   }}>{target?'Clear point':pointing?'Cancel point':'Point'}</button>

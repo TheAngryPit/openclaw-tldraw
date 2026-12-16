@@ -124,8 +124,12 @@ Two Chrome clients reopened a seeded conversation on the PR Gateway. Both saw th
 
 ## 31. Natural board selection (Partial)
 
-Terra 6.1 chose whiteboard_draw and whiteboard_show from a catalog of Gateway tools including show_widget. The request named no tool. A test adapter requested arguments separately, passed them through the Gateway and supplied the closing text. Chrome showed three connected stages inline and reloaded the live board. Test the direct provider and explicit preferences next.
+Terra 6.1 chose whiteboard_draw and whiteboard_show from a catalog of Gateway tools including show_widget. The request named no tool. The direct Codex run on Core 9d57c9e7a69 used the signed-in provider without a test adapter. With temporary diagram access, Chrome showed 11 cards and at least two arrows inline and restored the live board after reload. Test explicit preferences next.
 
 ## 32. Second screen and pen input (Partial)
 
-A Chromium pen stroke with varying pressure reached a viewer from an inline editor at 1024 × 768. Point resolved Research while another browser pointed to Launch. Core 9d57c9e7a69 passed a synthetic transcript and consult event through its Talk controller. An adapter ran Terra 6.1 against the plugin test and returned Research to the mock voice bridge in 79 seconds. The adapter supplies the link between the controller and the browser fixture. Verify physical Pencil, palm rejection, direct session routing, microphone, speech playback and latency on iPadOS. Check for an official tldraw notes integration before planning live sync.
+A Chromium pen stroke with varying pressure reached a viewer from an inline editor at 1024 × 768. Point resolved Research while another browser pointed to Launch. Core 9d57c9e7a69 passed a synthetic transcript and consult event through its Talk controller. An adapter ran Terra 6.1 against the plugin test and returned Research to the mock voice bridge in 79 seconds. The adapter supplies the link between the controller and the browser fixture. A separate native Codex test placed two random labels on the board. A simulated pen selected one in one Chrome context. Terra 6.1 returned the exact label in the other context from a text question containing neither label, with Review access. The point survives a same-view remount without propagating to another participant. Verify physical Pencil, palm rejection, direct voice routing, microphone, speech playback and latency on iPadOS. Check for an official tldraw notes integration before planning live sync.
+
+### Reproduce the direct tests
+
+Build the plugin and set `TLDRAW_TEST_CLI` to the built Core checkout's `openclaw.mjs`. Run `node turns-test.mjs --direct-board` and then `node turns-test.mjs --direct-point`. Both use temporary Gateway state on loopback port 31878 and the user's signed-in Codex home. They consume real model usage and write screenshots under `proof/`. Use synthetic content only.

@@ -1,3 +1,4 @@
+import {shape} from './draw-fixture.mjs'
 import {model,setPlan} from './fixture.mjs'
 await new Promise(resolve=>model.listen(31739,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
@@ -36,23 +37,7 @@ try {
  }
  const a=await open(), b=await open()
  console.log('Both boards live')
- async function shape(p,key,x,y,w,h,label){
-   const box=await p.locator('.tl-canvas').first().boundingBox()
-   x+=box.x; y+=box.y
-   await p.mouse.click(x,y)
-   await p.locator(key==='r'?'[data-testid="tools.rectangle"]':'[data-testid="tools.arrow"]').first().click()
-   await p.mouse.move(x,y)
-   await p.mouse.down()
-   await p.mouse.move(x+w,y+h,{steps:10})
-   await p.mouse.up()
-   if(label){
-     await p.mouse.dblclick(x+w/2,y+h/2)
-     await p.locator('[contenteditable=true]:focus').first().waitFor({timeout:3000})
-     await p.keyboard.insertText(label)
-     await p.keyboard.press('Escape')
-   }
-   await p.keyboard.press('Escape')
- }
+
  if(process.argv.includes('--prototype')){
    await (await import('./prototype-test.mjs')).run(a,b,shape)
  }else if(process.argv.includes('--annotation')){

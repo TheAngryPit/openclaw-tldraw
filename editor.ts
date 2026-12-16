@@ -1,6 +1,6 @@
 import {sourceUrl} from './source-url.mjs'
 import {getLiveComments,getLiveCommentThreads,putCommentRecords,richTextToPlaintext} from '@tldraw/commenting'
-import {createComment,isEqual} from 'tldraw'
+import {atom,createComment,isEqual} from 'tldraw'
 
 import {b64Vecs,createShapeId,PageRecordType,toRichText,renderPlaintextFromRichText,type Editor,type TLShapeId,type TLPageId,type TLShapePartial,type TLShape,Vec} from 'tldraw'
 import type {ControlUiHost} from 'openclaw/plugin-sdk/control-ui'
@@ -25,10 +25,20 @@ function describe(editor:Editor,s:TLShape){
     navigate:s.meta.prototypeTarget,thread:s.meta.thread,selected:editor.getSelectedShapeIds().includes(s.id)}
 }
 
-const targets=new WeakMap<Editor,TLShapeId>()
+const targets=new WeakMap<Editor,ReturnType<typeof atom<TLShapeId|undefined>>>()
+function target(editor:Editor){
+  let state=targets.get(editor)
+  if(!state){
+    state=atom<TLShapeId|undefined>('pointed shape',undefined)
+    targets.set(editor,state)
+  }
+  return state
+}
+export function pointedShape(editor:Editor){
+  return target(editor).get()
+}
 export function pointAt(editor:Editor,id?:TLShapeId){
-  targets.delete(editor)
-  if(id)targets.set(editor,id)
+  target(editor).set(id)
 }
 
 export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy:string){
@@ -43,7 +53,7 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
   }
   if(steps.some(a=>a.op==='reference')){
     requireValue(steps.length===1,'Request the pointed object separately')
-    const id=targets.get(editor)
+    const id=pointedShape(editor)
     const shape=id&&editor.getShape(id)
     requireValue(shape&&editor.getCurrentPageShapeIds().has(shape.id)&&editor.getOnlySelectedShapeId()===id,
       'No pointed object. Ask the speaker to use Point and tap a shape on the linked screen.')

@@ -1,6 +1,9 @@
+import {shape} from './draw-fixture.mjs'
 import {autoPrompt,showPrompt,model,plans,completed} from './fixture.mjs'
 import assert from 'node:assert/strict'
-await new Promise(resolve=>model.listen(31879,'127.0.0.1',resolve))
+const point=process.argv.includes('--direct-point')
+const direct=point||process.argv.includes('--direct-board')
+if(!direct)await new Promise(resolve=>model.listen(31879,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
@@ -10,15 +13,23 @@ import {chromium} from 'playwright'
 const dir=mkdtempSync(join(tmpdir(),'oc-tldraw-'))
 mkdirSync('proof',{recursive:true})
 const native=process.env.NATIVE_TEAM==='1'
-const auto=process.argv.includes('--auto-board')
+const auto=direct||process.argv.includes('--auto-board')
 const show=auto||process.argv.includes('--show-board')
 const ten=native||process.env.TERRA_TEN==='1'
 const team=native||show?['main']:ten?['main','scout','nova','atlas','pixel','luna','coral','wave','sky','ember']:['main','scout']
 const port=31878
 const token=randomBytes(32).toString('hex')
 const cfg=join(dir,'openclaw.json')
-writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:show?['whiteboard_show','whiteboard_draw']:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31879/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{list:team.map(id=>({id,default:id==='main'})),defaults:{...(ten?{maxConcurrent:10,...(native?{subagents:{maxConcurrent:10,maxChildrenPerAgent:10}}:{})}:{}),model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
+const config=direct?{
+  tools:{allow:['whiteboard_draw','whiteboard_show','show_widget'],toolSearch:false},
+  agents:{defaults:{model:{primary:'openai/gpt-6.1-terra'},workspace:join(dir,'workspace')},list:[{id:'main',default:true}]},
+  gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},
+  plugins:{allow:['openai','codex','tldraw'],load:{paths:[join(process.cwd(),'release')]},
+    entries:{openai:{enabled:true},codex:{enabled:true,config:{appServer:{homeScope:'user'}}},tldraw:{enabled:true}}}
+}:{tools:{toolSearch:false,alsoAllow:show?['whiteboard_show','whiteboard_draw']:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31879/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example'}]}}},agents:{list:team.map(id=>({id,default:id==='main'})),defaults:{...(ten?{maxConcurrent:10,...(native?{subagents:{maxConcurrent:10,maxChildrenPerAgent:10}}:{})}:{}),model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}
+writeFileSync(cfg,JSON.stringify(config))
 const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
+if(direct){env.CODEX_HOME=process.env.CODEX_HOME||join(process.env.USERPROFILE,'.codex');mkdirSync(config.agents.defaults.workspace,{recursive:true})}
 const cli=process.env.TLDRAW_TEST_CLI||join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
 const child=spawn(process.execPath,[cli,'gateway','run','--port',String(port),'--bind','loopback'],{env,windowsHide:true})
 const log=()=>{}
@@ -34,7 +45,42 @@ try {
  if(await new Promise(resolve=>init.on('exit',resolve))) throw Error('session creation failed')
  }))
  browser=await chromium.launch({channel:'chrome'})
- if(show){
+ if(point){
+
+   const chat=await browser.newPage()
+   const board=await browser.newPage({viewport:{width:1440,height:800}})
+   for(const p of [chat,board])await p.goto(origin+'/?session=agent:main:main#token='+token)
+   await board.locator('[aria-label*=Whiteboard]').first().click()
+   await board.locator('.oc-board [data-live=true]').waitFor()
+   const labels=[0,1].map(()=>crypto.randomUUID().slice(0,8))
+   for(const [i,label] of labels.entries())await shape(board,'r',70,130+i*145,180,90,label)
+   await board.getByText('Agents · 0').first().click()
+   await board.getByLabel('This conversation',{exact:true}).filter({visible:true}).first().click()
+   const mode=board.getByLabel(/Board access for/).first()
+   await mode.selectOption('review')
+   await board.locator('select[aria-label^="Board access"]:enabled option[value="review"]:checked').waitFor({state:'attached'})
+   await board.getByText('Done',{exact:true}).filter({visible:true}).first().click()
+   await board.getByRole('button',{name:'Point',exact:true}).click()
+   const target=labels[Math.floor(Math.random()*2)]
+   const geo=board.locator('.tl-shape[data-shape-type=geo]').filter({hasText:target}).first()
+   const box=await geo.boundingBox()
+   const pen=await board.context().newCDPSession(board)
+   for(const type of ['mousePressed','mouseReleased'])await pen.send('Input.dispatchMouseEvent',{
+     type,pointerType:'pen',button:'left',buttons:type==='mousePressed'?1:0,clickCount:1,
+     x:box.x+box.width/2,y:box.y+box.height/2,force:0.6
+   })
+   await pen.detach()
+   await board.getByText('Clear point',{exact:true}).waitFor()
+   await board.screenshot({path:'proof/direct-point-board.png'})
+   const input=chat.locator('textarea:visible,[contenteditable=true]:visible').last()
+   await input.fill('What does this one say on our board? Reply only with the exact label I am pointing at.')
+   await input.press('Enter')
+   console.log('Pointed at',target,'among',labels)
+   try{
+     await chat.getByText(target,{exact:true}).first().waitFor({timeout:180000})
+     console.log('Matched pointed label in a separate chat window')
+   }finally{await chat.screenshot({path:'proof/direct-point-chat.png'})}
+ }else if(show){
    const page=await browser.newPage()
    await page.goto(origin+'/?session=agent:main:main#token='+token)
    if(auto){
@@ -52,6 +98,7 @@ try {
    }
    const input=page.locator('textarea:visible,[contenteditable=true]:visible').last()
    await input.fill(auto?autoPrompt:showPrompt)
+   if(direct)console.log('Direct request sent',autoPrompt)
    await input.press('Enter')
    const board=page.locator('[data-plugin-inline-view] .oc-board [data-live=true]').first()
    await board.waitFor({timeout:240000})
@@ -70,7 +117,7 @@ try {
        })
      })
      console.log('Inline drawing',await drawing.allTextContents())
-     await page.screenshot({path:'proof/auto-board.png'})
+     await page.screenshot({path:direct?'proof/direct-board.png':'proof/auto-board.png'})
    }
    await page.reload()
    await board.waitFor()
@@ -184,4 +231,4 @@ try {
  }
  }
 }
-}catch(error){if(browser&&!show)await browser.contexts().at(-1)?.pages()[0]?.locator('.oc-board').first().screenshot({path:'proof/mention-debug.png'}).catch(()=>{});throw error}finally{await browser?.close();child.kill();model.close()}
+}catch(error){if(browser&&direct)await browser.contexts().at(-1)?.pages()[0]?.screenshot({path:'proof/direct-error.png'}).catch(()=>{});if(browser&&!show)await browser.contexts().at(-1)?.pages()[0]?.locator('.oc-board').first().screenshot({path:'proof/mention-debug.png'}).catch(()=>{});throw error}finally{await browser?.close();child.kill();if(!direct)model.close()}

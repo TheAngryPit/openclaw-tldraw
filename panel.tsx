@@ -6,7 +6,7 @@ import {useEditor,commentSchemaRecords} from 'tldraw'
 import {useMemo} from 'react'
 import {Library} from './library'
 import {HostedBoard} from './hosted'
-import {execute,mentions,preservePeerEdits} from './editor'
+import {execute,mentions,preservePeerEdits,pointAt,pointedShape} from './editor'
 import {agentColor,Controls,type Drafts,type Cursor} from './controls'
 import {useValue,atom,createUserId,UserRecordType,type Editor,type TLUser} from 'tldraw'
 import { useState, useCallback, useLayoutEffect, useRef } from 'react'
@@ -168,7 +168,7 @@ const assets = getAssetUrlsByImport()
 
 function captureView(editor:Editor,key:string){
   const {x,y,z}=editor.getCamera()
-  return {key,page:editor.getCurrentPageId(),camera:{x,y,z},selection:[...editor.getSelectedShapeIds()]}
+  return {key,point:pointedShape(editor),page:editor.getCurrentPageId(),camera:{x,y,z},selection:[...editor.getSelectedShapeIds()]}
 }
 type ResumeSlot={history:ReturnType<typeof navigationHistory>,last?:ReturnType<typeof captureView>}
 type Props = {embedded?:boolean,watchOnly?:boolean,canGrant?:boolean,comment?:string,resume?:ResumeSlot,initialBoard?:string,host: ControlUiHost, sessionKey:string, central?:boolean,drafts:Drafts}
@@ -286,6 +286,7 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
       editor.setCamera(last.camera)
       const shapes=editor.getCurrentPageShapeIds()
       editor.setSelectedShapes(last.selection.filter(id=>shapes.has(id)))
+      if(last.point&&editor.getOnlySelectedShapeId()===last.point)pointAt(editor,last.point)
     }
     const saveHistory=resume.history(editor,key)
     return ()=>{

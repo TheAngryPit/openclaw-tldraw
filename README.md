@@ -42,7 +42,7 @@ For a dashboard, use the plugin widget kind `tldraw:canvas` with `boardId` set t
 
 | Surface | Evidence |
 | --- | --- |
-| Conversation | Two Chrome clients opened a seeded tool result on a test Gateway. Only the editor could draw. In a separate test, Terra 6.1 selected `whiteboard_show` through a test adapter. OpenClaw executed the call and restored the live board after reload. |
+| Conversation | Two Chrome clients opened a seeded tool result on a test Gateway. Only the editor could draw. In a separate test, Terra 6.1 chose an editable board for a launch plan through the native Codex provider. The 11 cards appeared inline and the board reopened after reload. |
 | Dashboard | A native dashboard on the test Gateway synced two pen strokes between an editor and a viewer. The viewer could not add a stroke. |
 
 ![Live board restored in the conversation after a tool call](docs/inline.png)
@@ -59,7 +59,7 @@ A tldraw.com link opens a separately hosted file. Its owner controls sharing on 
 
 1. Open the same session board on both devices. On the drawing device choose **Agents → This conversation → Review and comment**. Use **Full access** only for edits. Leave the other screen unlinked.
 2. Tap **Point**, then tap a shape with the Pencil, a finger or a mouse. Leave the shape selected and the board open. Ask in chat or in a Talk client that consults that session's agent, “What does this one say?”
-3. **Clear point** removes the reference. Changing selection also clears it. Linking two live editors to the same conversation makes the reference ambiguous. Unlink one and retry.
+3. Returning to the same live view restores the point if that shape is still selected. This does not renew an agent invitation. **Clear point** removes the reference. Changing selection also clears it. Linking two live editors to the same conversation makes the reference ambiguous. Unlink one and retry.
 
 The reference belongs to the linked editor. Anyone able to direct the invited conversation can ask about it. It does not identify a speaker. The tool reads the current shape ID, text, geometry and related shape metadata, without sending a screenshot or microphone data. Existing access policy applies. A Talk client that does not consult the agent or excludes `whiteboard_draw` cannot resolve a point.
 
