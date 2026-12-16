@@ -85,6 +85,10 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       handlers.get(name)({params:JSON.parse(body),client:{connId:channel==="Second"?"3":"2"},respond(ok,result){res.end(JSON.stringify(result??{}))}})
       return
     }
+    if(req.url==='/canvas.js'){
+      res.setHeader('content-type','text/javascript')
+      return res.end(readFileSync('release/canvas.mjs'))
+    }
     if (/^\/[\w-]+\.js$/.test(req.url) || req.url === '/index.css') {
       res.setHeader('content-type', req.url.endsWith('js')?'text/javascript':'text/css')
       return res.end(readFileSync('dist/control-ui'+req.url))
@@ -110,6 +114,7 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
     res.end(`<!doctype html><link rel="stylesheet" href="/index.css"><style>body{margin:0}main{height:100vh}</style><main></main>
     <script type=module>
       import plugin from '/index.js'
+      import {mountBoard} from '/canvas.js'
       let panel, action, workspace, inline, widget
       const host = {basePath:'',request:async (method,params)=>{
         const {sessionKey}=params
@@ -128,6 +133,11 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       window.attachDraft=key=>action.attach({sessionKey:key,signal:new AbortController().signal,composer:{
         draft:'Keep my draft',propose:async(text,options)=>{window.proposal={text,...options};return 'dismissed'}
       }})
+      window.consumer=()=>{
+        window.view.dispose()
+        window.view=mountBoard(document.querySelector('main'),{host,sessionKey:'Second'})
+        window.refreshBoard=opts=>window.view.update({host,sessionKey:'Second',...opts})
+      }
       window.embed=(kind,props)=>{
         window.view.dispose()
         if(kind==='inline')document.querySelector('main').style.width='fit-content'
@@ -207,6 +217,25 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
     await a.screenshot({path:'proof/inline-pen.png'})
     await b.evaluate(()=>window.view.update({host:null,props:{sessionKey:'B',widget:{name:'Board',props:{boardId:'../invalid'}},canMutate:false}}))
     await b.getByText('Invalid board reference.').waitFor()
+    await b.evaluate(()=>window.consumer())
+    await b.getByText('View only',{exact:true}).waitFor()
+    await b.locator('.tl-shape[data-shape-type="draw"]').first().waitFor({state:'attached'})
+    await b.evaluate(()=>window.refreshBoard({canMutate:true}))
+    await b.bringToFront()
+    await b.locator('[data-testid="tools.draw"]:visible').first().click()
+    await b.mouse.move(110,220)
+    await b.mouse.down()
+    await b.mouse.move(240,245,{steps:10})
+    await b.mouse.up()
+    await a.locator('.tl-shape[data-shape-type="draw"]').nth(1).waitFor({state:'attached'})
+    assert.equal(await b.locator('.oc-tools').count(),0)
+    await b.evaluate(()=>window.refreshBoard({canMutate:false}))
+    await b.getByText('View only',{exact:true}).waitFor()
+    assert.equal(await b.locator('[data-testid="tools.draw"]:visible').count(),0)
+    await b.evaluate(()=>window.refreshBoard({boardId:'../wrong'}))
+    await b.getByText('Invalid board reference.').waitFor()
+    await b.evaluate(()=>{window.view.dispose();window.view.dispose();window.refreshBoard({canMutate:true})})
+    assert.equal(await b.locator('main').innerHTML(),'')
     assert.equal(await b.locator('.tl-canvas').count(),0)
     return
   }
@@ -253,6 +282,7 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       await shapes(b).first().waitFor({state:'detached',timeout:4000})
       await a.keyboard.press('Control+Shift+z')
       await shapes(b).nth(n-1).waitFor({state:'attached',timeout:4000})
+      await shapes(a).nth(n-1).waitFor({state:'attached'})
       if(kind==='flow'){
         const key=createHash('sha256').update(JSON.stringify(['example','same-key','A'])).digest('hex')
         const db=new DatabaseSync(join(stateDir,'tldraw',key+'.sqlite'),{readOnly:true})
@@ -265,7 +295,9 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
           for(const binding of bindings)assert.ok(records.some(r=>r.id===binding.toId&&r.type==='geo'))
         }finally{db.close()}
       }
+      await a.locator('.tl-container').first().focus()
       await a.keyboard.press('Control+z')
+      await shapes(a).first().waitFor({state:'detached',timeout:4000})
       await shapes(b).first().waitFor({state:'detached',timeout:4000})
     }
     await paste('flowchart LR\nA[Plan] --> B[Build]\nB --> A')

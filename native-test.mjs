@@ -4,7 +4,7 @@ await new Promise(resolve=>model.listen(31739,'127.0.0.1',resolve))
 import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
-import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {chromium} from 'playwright'
 const dir=mkdtempSync(join(tmpdir(),'oc-tldraw-'))
@@ -13,6 +13,16 @@ const port=31738
 const token=randomBytes(32).toString('hex')
 const cfg=join(dir,'openclaw.json')
 writeFileSync(cfg,JSON.stringify({tools:{toolSearch:false,alsoAllow:['whiteboard_draw']},models:{providers:{example:{baseUrl:'http://127.0.0.1:31739/v1',api:'openai-completions',apiKey:'synthetic',models:[{id:'example',name:'example',...((process.argv.includes('--annotation')||process.argv.includes('--prototype'))?{input:['text','image']}:{})}]}}},agents:{defaults:{model:{primary:'example/example'}}},gateway:{mode:'local',auth:{mode:'token'},controlUi:{allowedOrigins:['http://127.0.0.1:'+port]}},plugins:{allow:['tldraw'],load:{paths:[process.env.TLDRAW_LAB_PACKAGE||join(process.cwd(),'release')]},entries:{tldraw:{enabled:true}}}}))
+const consumer=process.argv.includes('--consumer')
+if(consumer){
+  const config=JSON.parse(readFileSync(cfg,'utf8'))
+  const review=(await import('./consumer-fixture.mjs')).prepareConsumer(dir,config.plugins.load.paths[0])
+  config.plugins.allow.push('design-review')
+  config.plugins.load.paths.push(review)
+  config.plugins.entries['design-review']={enabled:true}
+  config.plugins.entries.tldraw.config={viewerAccess:true}
+  writeFileSync(cfg,JSON.stringify(config))
+}
 const env={...process.env,OPENCLAW_HOME:dir,OPENCLAW_STATE_DIR:dir,OPENCLAW_CONFIG_PATH:cfg,OPENCLAW_GATEWAY_TOKEN:token,OPENCLAW_GATEWAY_PORT:String(port),OPENCLAW_SKIP_CHANNELS:'1',OPENCLAW_SKIP_CRON:'1',OPENCLAW_DISABLE_BONJOUR:'1'}
 const cli=process.env.TLDRAW_TEST_CLI||join(env.APPDATA,'npm/node_modules/openclaw/openclaw.mjs')
 const child=spawn(process.execPath,[cli,'gateway','run','--port',String(port),'--bind','loopback'],{env,windowsHide:true})
@@ -35,7 +45,24 @@ try {
    await p.locator('.tl-canvas').first().waitFor()
    return p
  }
- const a=await open(), b=await open()
+ const a=await open(), b=consumer?await browser.newPage({viewport:{width:1440,height:800}}):await open()
+ if(consumer){
+   try{
+     let duplicate=false
+     b.on('console',m=>{if(/multiple (?:instances|copies).*tldraw|tldraw.*multiple (?:instances|copies)/i.test(m.text()))duplicate=true})
+     await b.goto(origin+'/?session=agent:main:main#token='+token)
+     await b.locator('[aria-label*="Design review" i]').first().click()
+     await b.getByText('Shared design preview').waitFor()
+     await b.getByText('View only',{exact:true}).waitFor()
+     await a.bringToFront()
+     await shape(a,'r',75,110,220,90,'First draft')
+     await b.bringToFront()
+     await b.locator('.tl-shape').filter({hasText:'First draft'}).first().waitFor()
+     if(await b.locator('.oc-tools').count())throw Error('Viewer has controls')
+     if(duplicate)throw Error('Multiple tldraw runtimes in Control UI')
+     console.log('Independent Control UI plugin received a live shape in view-only mode')
+   }finally{await b.screenshot({path:'proof/consumer.png'})}
+ }else{
  console.log('Both boards live')
 
  if(process.argv.includes('--workflow')){
@@ -283,6 +310,7 @@ try {
  await a.getByText('Back to chat',{exact:true}).click()
  await a.getByText('Workshop',{exact:true}).first().waitFor()
  console.log('Board workspace and return passed')
+ }
  }
  }
  }

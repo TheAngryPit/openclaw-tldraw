@@ -104,7 +104,7 @@ People uses native tldraw follow and stop. Enter toggled follow, Escape restored
 
 ## 26. Custom canvas experiences (Partial)
 
-Project checklist uses native shapes with template metadata and contextual actions. One Chrome client completed Draft, the second reopened it and the first saw the change. The packed toolkit entry passed four standalone consumer tests covering dashboard references, diagrams, workflows, prototypes and task drafts. A custom shape type and shared schema migration remain pending.
+Project checklist uses native shapes with template metadata and contextual actions. One Chrome client completed Draft, the second reopened it and the first saw the change. The packed toolkit entry passed four standalone consumer tests covering dashboard references, diagrams, workflows, prototypes and task drafts. A separate Design review plugin received a live rectangle from Whiteboard in view-only mode on an isolated Gateway with Core PR #222619. Browser fixtures also verified promotion to editor, drawing, downgrade and disposal through the canvas export. A custom shape type and shared schema migration remain pending.
 
 ## 27. Canvas styles and themes (Partial)
 

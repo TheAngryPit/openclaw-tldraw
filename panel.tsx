@@ -402,9 +402,43 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
   </section>
 }
 
+function embed(container:HTMLElement,drafts:Drafts,widget=false){
+  const root=createRoot(container)
+  function render(host:ControlUiHost,sessionKey:string,boardId:unknown,watchOnly:boolean,canGrant:boolean){
+    const id=boardId===undefined?'main':boardId
+    if(!sessionKey||typeof id!=='string'||!new RegExp(boardPattern).test(id)){
+      root.render(<p>Invalid board reference.</p>)
+      return
+    }
+    root.render(<div className={widget?"oc-embedded oc-widget":"oc-embedded"}><Board key={JSON.stringify([sessionKey,id,watchOnly,canGrant])}
+      embedded initialBoard={id} host={host} drafts={drafts} sessionKey={sessionKey} watchOnly={watchOnly} canGrant={canGrant}/></div>)
+  }
+  return {render,dispose:()=>root.unmount()}
+}
+
+type BoardContext={host:ControlUiHost,sessionKey:string,boardId?:string,canMutate?:boolean}
+function mountBoard(container:HTMLElement,initial:BoardContext){
+  const view=embed(container,new Map(),true)
+  let disposed=false
+  function update(next:BoardContext){
+    if(disposed)return
+    view.render(next.host,next.sessionKey,next.boardId,next.canMutate!==true,false)
+  }
+  update(initial)
+  return {update,dispose(){
+    if(disposed)return
+    disposed=true
+    view.dispose()
+  }}
+}
+
 export default {
   id: 'tldraw',
   activate(host) {
+    const tag='openclaw-tldraw-canvas-v1'
+    if(!customElements.get(tag))customElements.define(tag,class extends HTMLElement {
+      static mount=mountBoard
+    })
     const drafts:Drafts=new Map()
     const resume:ResumeSlot={history:navigationHistory()}
     const page = host.ui.registerPage({
@@ -420,23 +454,10 @@ export default {
         return {update,dispose:()=>root.unmount()}
       },
     })
-    function embed(container:HTMLElement,widget=false){
-      const root=createRoot(container)
-      function render(host:ControlUiHost,sessionKey:string,boardId:unknown,watchOnly:boolean,canGrant:boolean){
-        const id=boardId===undefined?'main':boardId
-        if(!sessionKey||typeof id!=='string'||!new RegExp(boardPattern).test(id)){
-          root.render(<p>Invalid board reference.</p>)
-          return
-        }
-        root.render(<div className={widget?"oc-embedded oc-widget":"oc-embedded"}><Board key={JSON.stringify([sessionKey,id,watchOnly,canGrant])}
-          embedded initialBoard={id} host={host} drafts={drafts} sessionKey={sessionKey} watchOnly={watchOnly} canGrant={canGrant}/></div>)
-      }
-      return {render,dispose:()=>root.unmount()}
-    }
     const inline=host.ui.registerInlineView?.({
       id:'board',version:1,
       mount(container,context){
-        const {render,dispose}=embed(container)
+        const {render,dispose}=embed(container,drafts)
         function update(next:typeof context){
           const data=next.props.payload
           render(next.host,next.props.sessionKey,data&&typeof data==='object'&&!Array.isArray(data)?data.boardId:null,false,true)
@@ -448,7 +469,7 @@ export default {
     const widget=host.ui.registerWidget?.({
       id:'canvas',label:'Whiteboard',
       mount(container,context){
-        const {render,dispose}=embed(container,true)
+        const {render,dispose}=embed(container,drafts,true)
         function update(next:typeof context){
           render(next.host,next.props.sessionKey,next.props.widget.props?.boardId,next.props.canMutate!==true,next.props.canGrant===true)
         }

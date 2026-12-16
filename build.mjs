@@ -51,8 +51,8 @@ await writeFile('release/server.cjs',await readFile('dist/server.cjs'))
 await writeFile('release/README.md',await readFile('README.md'))
 await writeFile('release/package.json', JSON.stringify({
   name:pkg.name,version:pkg.version,description:pkg.description,
-  exports:{'.':'./server.cjs','./toolkit':'./toolkit.mjs'},main:'server.cjs',dependencies:{playwright:pkg.devDependencies.playwright},openclaw:{extensions:['./server.cjs']}
+  type:'module',exports:{...pkg.exports,'.':'./server.cjs'},main:'server.cjs',dependencies:{playwright:pkg.devDependencies.playwright},openclaw:{extensions:['./server.cjs']}
 },null,2))
 await writeFile('release/openclaw.plugin.json',(await readFile('openclaw.plugin.json','utf8')))
 
-for(const file of ['toolkit.mjs','toolkit.d.mts'])await copyFile(file,'release/'+file)
+for(const file of ['toolkit.mjs','toolkit.d.mts','canvas.mjs','canvas.d.mts'])await copyFile(file,'release/'+file)

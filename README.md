@@ -97,6 +97,30 @@ The [full roadmap](docs/roadmap.md) tracks 20 completed items, 10 in progress an
 | Custom experiences | Use a shared project checklist on native shapes. Custom shape types and migrations are still planned. |
 | Later | Explore background work after disconnect and autonomous coordination through native subagents. Cross-Gateway collaboration belongs in a broader OpenClaw design. |
 
+## Embed a live board in another Control UI plugin
+
+Use [Design review](examples/design-review.mjs) to put the session's shared drawing alongside your own UI. Enable Whiteboard in the same Control UI window and bundle this small client with your plugin. Whiteboard supplies the editor, theme and live Gateway connection. Give the container a height.
+
+```js
+import { mountBoard } from 'openclaw-tldraw/canvas'
+
+function mount(container, context) {
+  const options = next => ({
+    host: next.host,
+    sessionKey: next.props.sessionKey,
+    boardId: 'main',
+    canMutate: next.props.canMutate === true,
+  })
+  const board = mountBoard(container, options(context))
+  return {
+    update(next) { board.update(options(next)) },
+    dispose() { board.dispose() },
+  }
+}
+```
+
+Pass the host's current session and permissions on every change. Omit `canMutate` for a read-only preview. Viewing requires `viewerAccess` and a Gateway with session read authorization. An edit request still needs Gateway approval. Embedded boards do not expose grant controls. If Whiteboard loads later the preview waits for it.
+
 ## Build with the toolkit
 
 Import the optional ESM entry from the installed private package. It runs without a Gateway, React or tldraw dependencies. The Whiteboard uses the same template, workflow and prototype helpers.

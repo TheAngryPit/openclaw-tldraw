@@ -2,7 +2,15 @@
   "name": "openclaw-tldraw",
   "version": "0.10.2",
   "description": "Shared session whiteboards for OpenClaw",
-  "exports":{".":"./index.mjs","./toolkit":"./toolkit.mjs"},
+  "exports": {
+    ".": "./index.mjs",
+    "./toolkit": "./toolkit.mjs",
+    "./canvas": {
+      "types": "./canvas.d.mts",
+      "import": "./canvas.mjs"
+    },
+    "./canvas.css": "./dist/control-ui/index.css"
+  },
   "main": "index.mjs",
   "scripts": {
     "build": "node build.mjs",
@@ -34,11 +42,13 @@
   },
   "private": true,
   "files": [
-    "toolkit.mjs","toolkit.d.mts",
+    "toolkit.mjs",
+    "toolkit.d.mts",
     "skills",
     "dist",
     "index.mjs",
-    "openclaw.plugin.json"
+    "openclaw.plugin.json",
+    "canvas.mjs", "canvas.d.mts"
   ],
   "openclaw": {
     "extensions": [
