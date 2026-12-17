@@ -4,13 +4,28 @@ Open a whiteboard in an OpenClaw conversation. People can draw together, ask an 
 
 ![Two participants editing a Plan to Build flowchart in OpenClaw](docs/board.png)
 
+## Why I built this
+
+I think tldraw and OpenClaw are a match made in heaven. I wanted to be able to sketch a flow with a friend, point at a box and say “move this step before checkout.” Then either of us could grab what the agent just drew and keep going.
+
+That’s why I chose a hybrid approach. Sometimes a sketch belongs right there between two messages. Sometimes you need the whole screen, two people and a few agents. And sometimes someone has already shared a perfectly good tldraw.com file.
+
+| Where you start | What happens |
+| --- | --- |
+| In an OpenClaw conversation | The tldraw SDK powers a shared board. Open it inline, in a larger panel or in a dashboard. Everyone edits the same shapes within their permissions. |
+| With a tldraw.com link | Open the hosted file with its existing sharing settings. Signing in may require a separate browser tab. The file stays on tldraw.com. There’s no automatic sync with the session board. |
+
+I’d love to see shared canvases become a building block for OpenClaw 2.5. Or 3.0, depending on how quickly someone draws a new version number. 😄
+
+This is an independent developer preview. [See the roadmap](docs/roadmap.md) or [try the component example](examples/design-review.mjs).
+
 ## Install
 
 This unofficial developer preview runs native UI code in your Control UI. Use a disposable Gateway profile with native plugin UI enabled. Review the code and requested capabilities first. The flags trust this local build and accept its capabilities. The compatibility scanner flagged generated code and global assignments in the bundle and could not scan the entire worker. From the repository root with Node 26 and npm, build the local plugin and install it into that profile.
 
 ```sh
 npm ci --ignore-scripts
-npm run build
+node build.mjs
 openclaw --profile board-lab plugins install ./release --force --accept-capabilities
 openclaw --profile board-lab plugins enable tldraw
 ```
@@ -155,7 +170,7 @@ const unregister = registerBoardComponent({
 
 ## Build with the toolkit
 
-Import the optional ESM entry from the installed private package. It runs without a Gateway, React or tldraw dependencies. The Whiteboard uses the same template, workflow and prototype helpers.
+Import the optional ESM entry from the locally built package. It runs without a Gateway, React or tldraw dependencies. The Whiteboard uses the same template, workflow and prototype helpers.
 
 ```js
 import { boardRef, dashboardBoard, diagram } from 'openclaw-tldraw/toolkit'
