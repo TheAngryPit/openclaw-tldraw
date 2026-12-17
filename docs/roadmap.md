@@ -1,6 +1,18 @@
 # Whiteboard roadmap
 
-16 December 2026. Done refers to the specific behavior tested. Each entry describes its limits.
+17 December 2026. Done refers to the specific behavior tested. Each entry describes its limits.
+
+## Delivery order
+
+| Priority | Work | Evidence needed |
+| --- | --- | --- |
+| First | 33 with 5 and 30 | One shared board inside Windows Canvas and chat |
+| P0 | 34, then 32 and 35 | One live task and one physical pen and voice edit |
+| P1 | 36, then 22 and 37 | Reopen decisions and verify a source change |
+| Parallel checks | 31, 27, 11, 24 | Preferences, themes and hosted access |
+| Deferred | 4, 29, 10 | Background autonomy, swarm coordination and cross-Gateway work |
+
+Core owns generic host controls ([#225548](https://github.com/openclaw/openclaw/issues/225548)), scoped grants ([#225549](https://github.com/openclaw/openclaw/issues/225549)) and identity. The plugin owns shared editing, object adapters and visual feedback. Domain workflows belong in downstream extensions. No new collaboration mode is required.
 
 ## 1. Real-time board sync (Done)
 
@@ -133,3 +145,23 @@ A Chromium pen stroke with varying pressure reached a viewer from an inline edit
 ### Reproduce the direct tests
 
 Build the plugin and set `TLDRAW_TEST_CLI` to the built Core checkout's `openclaw.mjs`. Run `node turns-test.mjs --direct-board` then `node turns-test.mjs --direct-point` and `node turns-test.mjs --direct-prototype`. All three use temporary Gateway state on loopback port 31878 and the user's signed-in Codex home. They consume real model usage and write screenshots under `proof/`. Use synthetic content only.
+
+## 33. Native Windows Canvas (Planned)
+
+Open the same board inline and on a paired Windows node through canvas.present. Verify edits both ways, viewer denial, revocation and reopen. Check embedded rendering versus browser handoff. Preserve URL restrictions and keep credentials out of links. Record any missing host capability before proposing Core changes.
+
+## 34. Live objects and agent actions (Planned)
+
+Connect one Workboard task by stable ID. A human and an agent use the same authorized action. Verify source updates, concurrent edits, viewer denial and revoked access. Reuse 23 and 26.
+
+## 35. Spoken and handwritten feedback (Planned)
+
+Circle a target and request an edit aloud. Verify the intended target changes while another participant moves it. Preserve unrelated edits. Depends on 32.
+
+## 36. Project boards and visual history (Planned)
+
+Reopen a project from another authorized thread. Compare the original selection with its current state and undo one change without losing later work. Reuse 6 and 16.
+
+## 37. Prototype to source (Planned)
+
+Link an editable preview to source, apply a scoped change and show the tested result beside the original. Preserve hand edits. Builds on 22.

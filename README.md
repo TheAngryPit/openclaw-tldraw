@@ -87,12 +87,13 @@ These are editable tldraw shapes. The links move the camera within the current p
 
 ## Roadmap
 
-The [full roadmap](docs/roadmap.md) tracks 20 completed items, 10 in progress and 2 planned. These are priorities for discussion, with no release dates attached.
+The [full roadmap](docs/roadmap.md) tracks 21 completed items, 9 in progress and 7 planned. These are priorities for discussion, with no release dates attached.
 
 | Stage | What we want people to do |
 | --- | --- |
 | Working in the preview | Sketch together, follow cursors, mention people in comments, recover a version, annotate images and turn Mermaid into editable shapes. Agents can inspect the viewport and edit the same objects. |
-| Next to verify | Check permissions with real sign-ins, custom themes and an existing tldraw.com file. |
+| First | Verify the same live board in Windows Canvas and inline chat, then connect a live task and test pen and voice feedback. |
+| Other checks | Check permissions with real sign-ins, custom themes and an existing tldraw.com file. |
 | Sketch to prototype | Select a wireframe, ask an agent to build a preview, mark up the result and iterate in the same conversation. |
 | Visual workflows | Review a diagram and send steps to chat. Direct tool bindings and per-step results are still planned. |
 | Hosted boards | Let agents edit an open tldraw.com file through the official MCP integration, respecting the file owner's sharing settings. |
