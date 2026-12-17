@@ -1,0 +1,20 @@
+export const examples=[
+  {id:'mare-studio',name:'Studio moodboard'},
+  {id:'mare-fabric',name:'Uniform moodboard'},
+  {id:'mare-brew',name:'Packaging moodboard'},
+  {id:'mare-wave',name:'Wave studies'},
+  {id:'mare-collection',name:'Apron, lamp and bottle'},
+  {id:'mare-shade',name:'Lamp drafting'},
+  {id:'mare-lamp',name:'Lamp finishes · WebGL'},
+  {id:'mare-label',name:'Bottle and design review'},
+  {id:'mare-menu',name:'Opening night menu'},
+  {id:'mare-checkout',name:'Checkout prototype'},
+  {id:'mare-boat',name:'Ten agents · Sailboat'},
+  {id:'mare-mark',name:'Ten agents · Final mark'},
+  {id:'mare-math',name:'At the kitchen table'},
+  {id:'mare-plan',name:'Dining room blueprint'},
+  {id:'mare-tide',name:'Tide 01 · Product studio'},
+  {id:'mare-production',name:'Tide 01 · Storyboard and UVs'},
+  {id:'mare-worksheet',name:'Number practice'},
+  {id:'mare-identity',name:'Pencil to packaging'}
+]

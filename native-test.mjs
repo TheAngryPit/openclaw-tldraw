@@ -48,7 +48,10 @@ try {
    return p
  }
  const a=await open(), b=consumer?await browser.newPage({viewport:{width:1440,height:800}}):await open()
- if(process.argv.includes('--controls')){
+ if(process.argv.includes('--mare')){
+   const {drive}=await import('./.agents/skills/verify-openclaw-tldraw/mare.mjs')
+   await drive(a,b)
+ }else if(process.argv.includes('--controls')){
    await a.bringToFront()
    try{
      await a.getByText('Agents · 0',{exact:true}).first().click()

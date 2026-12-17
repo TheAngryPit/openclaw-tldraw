@@ -4,6 +4,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {drawBatch} from './diagram.mjs'
+import {examples} from './examples/mare/catalog.mjs'
+import {seedExample} from './examples/mare/seed.mjs'
 
 import {diagram,templateNames} from './toolkit.mjs'
 
@@ -60,12 +62,13 @@ export function library(directory,getRoom,closeRoom){
       if(!saved)throw Error('Unknown version')
       snapshot=JSON.parse(saved.snapshot)
     }else if(params.action==='duplicate')snapshot=room.getCurrentSnapshot()
-    else if(params.action!=='new'||!(params.template==='blank'||(typeof params.template==='string'&&templateNames.includes(params.template))))throw Error('Invalid template')
+    else if(params.action!=='new'||!(params.template==='blank'||(typeof params.template==='string'&&(templateNames.includes(params.template)||examples.some(example=>example.id===params.template)))))throw Error('Invalid template')
     const dest=key(scope,id)
     if(snapshot||params.template!=='blank'){
       const next=getRoom(dest)
       try{
         if(snapshot)next.loadSnapshot(snapshot)
+        else if(examples.some(example=>example.id===params.template))seedExample(next,params.template,()=>view.grant.assertCurrent())
         else drawBatch(next,diagram(params.template),{template:params.template},()=>view.grant.assertCurrent())
       }finally{closeRoom(dest)}
     }

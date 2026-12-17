@@ -31,7 +31,31 @@
 .oc-library button[aria-current=true],.oc-tools button[aria-expanded=true]{opacity:1;background:var(--accent-subtle,ButtonFace);border-color:var(--accent,Highlight)}
 .oc-board>header button[title]{padding:6px;min-width:32px}
 .oc-board>header svg{display:block;width:16px;height:16px;margin:auto;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round}
-.oc-tools{justify-content:flex-end;padding-block:6px}
+
+.oc-board>header{padding:5px 10px}
+.oc-board>header:has(+.oc-tools){border-bottom:0;padding-bottom:0}
+.oc-board>header nav[aria-label="Board actions"],.oc-tools{gap:2px}
+.oc-board>header nav button:not(.oc-picker *),.oc-board>.oc-tools>button:not(.oc-picker *){
+  display:inline-flex;align-items:center;gap:6px;border-color:transparent;background:transparent;
+  font-size:12px;font-weight:500;min-height:30px;padding:4px 7px;color:var(--text,CanvasText);
+  border-radius:var(--radius-sm,6px)
+}
+.oc-board>header nav button:enabled:hover,.oc-board>.oc-tools>button:enabled:hover{
+  background:var(--bg-hover,ButtonFace);border-color:transparent
+}
+.oc-board>.oc-tools>button:is([aria-pressed=true],[aria-expanded=true]){
+  color:var(--accent,Highlight);background:var(--accent-subtle,ButtonFace)
+}
+.oc-board>.oc-tools>button[aria-haspopup=dialog]{margin-inline-start:auto}
+.oc-tools{justify-content:flex-start;padding:3px 6px 5px}
+.oc-board .oc-people summary{font-size:12px}
+.oc-canvas .tlui-layout{font-family:var(--font-body,system-ui)}
+.oc-canvas .tlui-layout .tlui-button{border-radius:var(--radius-sm,6px)}
+.oc-canvas .tlui-layout .tlui-toolbar__inner{border-radius:var(--radius-md,8px);box-shadow:0 0 0 1px var(--line),0 2px 6px #0001}
+@container board (max-width:390px){
+  .oc-board>header nav[aria-label="Board actions"]{width:100%;justify-content:space-between}
+}
+
 .oc-presence b{flex:none;border-radius:50%;font-size:11px;line-height:24px;width:24px;text-align:center;color:white}
 .oc-canvas{position:relative;flex:1;min-height:0}
 .oc-canvas .tl-container:is(.tl-theme__light,.tl-theme__dark){--tl-color-background:var(--bg-content,var(--bg,Canvas));--tl-color-panel:var(--surface);--tl-color-divider:var(--line);--tl-color-text:var(--text,CanvasText);
@@ -88,13 +112,16 @@
 .oc-login-tip p{max-width:76ch;margin:.5em 0;line-height:1.5}
 .oc-login-tip{max-height:35%;overflow:auto;background:var(--accent-subtle,Canvas);padding:8px 14px}
 @container board (max-width:560px){
-  .oc-board>header nav{width:100%;margin:0;justify-content:space-between}
+  .oc-board>header span[data-live=true]{width:8px;overflow:hidden;white-space:nowrap;gap:8px}
+  .oc-board>header span[data-live=true]:before{flex:none}
+  .oc-board>header nav button.oc-layout:not(.oc-picker *){font-size:0;gap:0}
   .oc-board>header,.oc-tools{padding:6px 8px;gap:4px}
   .oc-board>header nav[aria-label="Board actions"]{gap:4px}
   .oc-board>header nav[aria-label="Board actions"] button{padding-inline:6px}
   .oc-board>header nav[aria-label="Board actions"] button[title]{display:grid;place-items:center}
 }
 @media (pointer:coarse),(max-width:700px){
+  .oc-board>header nav button:not(.oc-picker *),.oc-board>.oc-tools>button:not(.oc-picker *),
   :is(.oc-board>header,.oc-tools,.oc-library,.oc-hosted form) :is(button:not(.oc-picker *),input:not([type=checkbox])){min-height:44px;min-width:44px}
   .oc-library{padding:14px}
 }

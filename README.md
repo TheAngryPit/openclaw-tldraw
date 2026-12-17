@@ -38,6 +38,8 @@ Restart the **board-lab** Gateway and open its Control UI. Use the source checko
 2. Draw a rectangle. Open the same conversation in a second browser with editor access.
 3. Move the rectangle in the second browser. Watch it move in the first, then undo the move.
 
+To try the boards from the film, open **Library → Maré examples → Pencil to packaging**. Drag one pencil stroke, bend the red curve, then move the bottle mockup. Each example opens as a new board in the session. [Explore all 18 boards](examples/mare/).
+
 Try pasting this into the canvas. Drag either box to see the connector follow.
 
 ```mermaid

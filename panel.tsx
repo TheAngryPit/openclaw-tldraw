@@ -390,11 +390,11 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
         if(bounds)editor.zoomToBounds(bounds,{inset:Math.min(190,editor.getViewportScreenBounds().width*0.4)})
       }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 8h8v8H8z"/></svg></button>}
       {central && <button onClick={openHosted}>tldraw.com</button>}
-      {host.dock && agent && <button onClick={()=>{
+      {host.dock && agent && <button className="oc-layout" title={central?"Back to chat":"Board + chat"} aria-label={central?"Back to chat":"Board + chat"} onClick={()=>{
         if(central) return host.sessions.open({sessionKey,agentId:agent})
         if(!matchMedia("(max-width: 900px)").matches)host.dock?.openSession({sessionKey,agentId:agent,label:"Conversation",context:{page:"Whiteboard"}})
         host.navigation.openPage({id:"workspace",params:{board:sessionKey,boardId}})
-      }}>{central?"Back to chat":"Board + chat"}</button>}
+      }}><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>{central?"Back to chat":"Board + chat"}</button>}
       <button aria-label="Fullscreen" title="Fullscreen" onClick={e => document.fullscreenElement ? document.exitFullscreen() : e.currentTarget.closest(".oc-board")?.requestFullscreen()}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></nav>
     </header>
     {editor && online && !readOnly && canGrant && <div className="oc-tools"><Controls key={view} {...{boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,agent}}/></div>}

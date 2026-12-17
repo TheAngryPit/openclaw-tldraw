@@ -1,6 +1,6 @@
 import {gzipSync} from 'node:zlib'
 import { build } from 'esbuild'
-import { copyFile, readFile, readdir, rename, mkdir, writeFile } from 'node:fs/promises'
+import { cp, copyFile, readFile, readdir, rename, mkdir, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 const fonts = 'node_modules/@tldraw/assets/fonts'
@@ -57,6 +57,7 @@ await mkdir('release/skills/tldraw',{recursive:true})
 await copyFile('skills/tldraw/SKILL.md','release/skills/tldraw/SKILL.md')
 await writeUi('release/dist/control-ui')
 
+for(const folder of ['dist','release'])await cp('examples/mare/images',folder+'/examples/mare/images',{recursive:true})
 await writeFile('release/server.cjs',await readFile('dist/server.cjs'))
 await writeFile('release/README.md',await readFile('README.md'))
 await writeFile('release/package.json', JSON.stringify({

@@ -3,6 +3,7 @@ import type {Editor,TLRecord} from 'tldraw'
 import {BoardDialog,Picker} from './host-controls'
 import {useRef,useState,useLayoutEffect} from 'react'
 import type {ControlUiHost} from 'openclaw/plugin-sdk/control-ui'
+import {examples} from './examples/mare/catalog.mjs'
 
 type Entry={id:string,name:string,automatic?:boolean}
 type Catalog={boards:Entry[],versions:(Entry&{created:number})[]}
@@ -21,9 +22,28 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
  const [data,setData]=useState<Catalog>()
  const [error,setError]=useState('')
  const [title,setTitle]=useState('')
+ useLayoutEffect(()=>{
+   if(!editor.getCurrentPageShapes().some(shape=>shape.meta.mareExample))return
+   let frame=0
+   function fit(){
+     cancelAnimationFrame(frame)
+     frame=requestAnimationFrame(()=>{
+       if(editor.isDisposed)return
+       editor.updateViewportScreenBounds(editor.getContainer())
+       const bounds=editor.getCurrentPageBounds()
+       if(bounds)editor.zoomToBounds(bounds,{inset:Math.min(190,editor.getViewportScreenBounds().width*.35)})
+     })
+   }
+   fit()
+   document.addEventListener('fullscreenchange',fit)
+   return ()=>{
+     cancelAnimationFrame(frame)
+     document.removeEventListener('fullscreenchange',fit)
+   }
+ },[editor])
  const [template,setTemplate]=useState('blank')
  const [busy,setBusy]=useState(false)
- async function run(action:string,version?:Entry){
+ async function run(action:string,version?:Entry,example?:{id:string,name:string}){
    setBusy(true)
    setError('')
    try{
@@ -41,9 +61,9 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
          for(const id of ids)created.current.delete(id)
        }
      }
-     const name=version?('Restored · '+version.name).slice(0,80):title.trim()
+     const name=version?('Restored · '+version.name).slice(0,80):example?.name??title.trim()
      const result=await host.request<Catalog|{id:string}>(readOnly?'tldraw.browse':'tldraw.library',{
-       sessionKey,view,action,name,version:version?.id,template
+       sessionKey,view,action,name,version:version?.id,template:example?.id??template
      })
      if('id' in result){setOpen(false);choose(result.id)}
      else{setData(result);setTitle('')}
@@ -59,6 +79,10 @@ export function Library({editor,host,sessionKey,view,boardId,readOnly,choose}:{
     {data&&<>
       <section>{data.boards.map(b=><button key={b.id} aria-current={b.id===boardId} disabled={busy||b.id===boardId} onClick={()=>choose(b.id)}>{b.name}{b.id===boardId?' · current':''}</button>)}</section>
       {!readOnly&&!busy&&<ComponentButtons editor={editor} close={()=>setOpen(false)}/>}
+      {!readOnly&&<details>
+        <summary>Maré examples</summary>
+        <section>{examples.map((example:{id:string,name:string})=><button key={example.id} disabled={busy} onClick={()=>run('new',undefined,example)}>{example.name}</button>)}</section>
+      </details>}
       {!readOnly&&<fieldset disabled={busy}>
         <legend>New board or version</legend>
         <input aria-label="Title" maxLength={80} placeholder="Give it a name" value={title} onChange={e=>setTitle(e.target.value)}/>

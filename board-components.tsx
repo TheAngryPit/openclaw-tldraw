@@ -1,3 +1,4 @@
+import {mareComponents} from './examples/mare/components.mjs'
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {GeoShapeUtil,HTMLContainer,atom,toRichText,useValue,type Editor,type TLGeoShape,type JsonObject} from 'tldraw'
 import type {ComponentDefinition} from './canvas.mjs'
@@ -18,7 +19,7 @@ function encode(def:Definition,state:unknown){
 export function registerComponent(def:Definition){
   if(!/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(def.id)||!Number.isSafeInteger(def.version)||def.version<1)
     throw Error('Expected plugin/component and a positive version')
-  if(catalog.get().has(def.id))throw Error('Duplicate board component')
+  if(mareComponents.has(def.id)||catalog.get().has(def.id))throw Error('Duplicate board component')
   encode(def,def.initial)
   catalog.set(new Map(catalog.get()).set(def.id,def))
   return ()=>{
@@ -46,7 +47,7 @@ export function ComponentButtons({editor,close}:{editor:Editor,close:()=>void}){
 function resolve(shape:TLGeoShape){
   const record=shape.meta.ocComponent
   if(!record||typeof record!=='object'||Array.isArray(record)||typeof record.id!=='string')return
-  const def=catalog.get().get(record.id)
+  const def=mareComponents.get(record.id)??catalog.get().get(record.id)
   if(!def||typeof record.version!=='number'||!Number.isSafeInteger(record.version)||record.version<1||record.version>def.version)return
   try{
     if(record.version!==def.version&&!def.migrate)return

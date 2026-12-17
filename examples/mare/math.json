@@ -1,0 +1,8 @@
+[
+  {"type":"text","x":180,"y":35,"props":{"color":"black","size":"m","w":8,"font":"draw","textAlign":"start","autoSize":true,"scale":1,"richText":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Four equal pieces"}]}]}}},
+  {"type":"geo","x":120,"y":190,"props":{"w":480,"h":160,"geo":"rectangle","dash":"draw","growY":0,"url":"","scale":1,"flipX":false,"flipY":false,"color":"black","labelColor":"black","fill":"none","size":"m","font":"draw","align":"middle","verticalAlign":"middle","richText":{"type":"doc","content":[{"type":"paragraph"}]}}},
+  {"type":"draw","x":0,"y":0,"props":{"segments":[{"type":"free","dim":2,"path":"AABwQwAAOUMAAFBZ"}],"color":"blue","fill":"none","dash":"draw","size":"l","isComplete":true,"isClosed":false,"isPen":false,"scale":1,"scaleX":1,"scaleY":1}},
+  {"type":"draw","x":0,"y":0,"props":{"segments":[{"type":"free","dim":2,"path":"AAC0QwAAOUMAAFBZ"}],"color":"blue","fill":"none","dash":"draw","size":"l","isComplete":true,"isClosed":false,"isPen":false,"scale":1,"scaleX":1,"scaleY":1}},
+  {"type":"draw","x":0,"y":0,"props":{"segments":[{"type":"free","dim":2,"path":"AADwQwAAOUMAAFBZ"}],"color":"blue","fill":"none","dash":"draw","size":"l","isComplete":true,"isClosed":false,"isPen":false,"scale":1,"scaleX":1,"scaleY":1}},
+  {"type":"text","x":155,"y":460,"props":{"color":"black","size":"m","w":8,"font":"draw","textAlign":"start","autoSize":true,"scale":1,"richText":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Count the pieces now."}]}]}}}
+]

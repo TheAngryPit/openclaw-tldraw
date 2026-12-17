@@ -67,3 +67,7 @@ For concurrent moves, check that both canvases and both agent snapshots agree. D
 ## Research maps
 
 Check the Research map template in proof/research-map.png for legible labels and two bound arrows. The local browser test opens an intercepted HTTPS fixture in a new tab, checks its fragment, replaces and removes the link, and verifies a background citation after restart. Never navigate to arbitrary board content for this check.
+
+## Maré film boards
+
+Run `node build.mjs`, then `node native-test.mjs --mare` from the repository root with both loopback ports 31738 and 31739 free and TLDRAW_LAB_PACKAGE unset. Use the same native Gateway prerequisites as the current lane. The test opens each Library example in a fresh session. Check proof/mare/ for the gallery, the comment thread and the second editor. Compare the studio shape IDs in both browsers after concurrent strokes and after switching away and back. Verify the reply survives reopening and selecting Brass updates the other lamp view. Run `node --test examples/mare/mare.test.mjs` to check local assets, editable strokes and curves, prototype navigation targets and cancellation before a revoked write. The session users are automated. This lane does not prove a live model turn or the concept chat.
