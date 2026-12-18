@@ -55,7 +55,7 @@ for(const scenario of ['zoom','point','comments','shared','revoke','mermaid','em
     grants.push(controller)
     let reply
     const endpoint=watch?handlers.get('tldraw.watch'):method
-    endpoint({params:{boardId},client:{connId:sessionId==='History'?'history':String(grants.length),authenticatedUserProfile:{profileId:watch?'3':String(grants.length),displayName:'Participant '+(watch?'3':grants.length)}},sessionAccessAuthority: {
+    endpoint({params:{boardId},client:{connId:sessionId==='History'?'history':String(grants.length),authenticatedUserProfile:{hasAvatar:scenario==='shared' && grants.length===2,avatarRevision:'7',profileId:watch?'3':String(grants.length),displayName:'Participant '+(watch?'3':grants.length)}},sessionAccessAuthority: {
       target: { agentId:'example', sessionKey:'same-key', sessionId },
       assertCurrent() {},
       retain: () => ({signal:controller.signal, assertCurrent(){controller.signal.throwIfAborted()}, release(){controller.released = true; controller.done?.()}}),
@@ -72,6 +72,10 @@ for(const scenario of ['zoom','point','comments','shared','revoke','mermaid','em
   let researchId
   let revoked = false
   const server = createServer(async(req,res) => {
+    if(req.url==='/api/users/2/avatar?v=7'){
+      res.setHeader('content-type','image/png')
+      return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
+    }
     if(req.url.startsWith("/rpc/")){
       let body=""
       for await(const part of req)body+=part
@@ -247,6 +251,20 @@ for(const scenario of ['zoom','point','comments','shared','revoke','mermaid','em
     await button(a,'Revise pending').waitFor()
     return
   }
+  async function checkBoardTheme(page){
+    const board=page.locator('.oc-board:visible').first()
+    const theme=await page.addStyleTag({content:'.oc-board{--bg-elevated:#18392e;--radius-sm:9px}'})
+    const menu=board.locator('.tlui-menu-zone')
+    assert.equal(await menu.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(24, 57, 46)')
+    await menu.getByRole('button',{name:'Menu',exact:true}).click()
+    const item=board.getByRole('menuitem').first()
+    await item.waitFor({state:'visible'})
+    assert.equal(await item.evaluate(el=>getComputedStyle(el,'::after').borderRadius),'9px')
+    await page.keyboard.press('Escape')
+    await item.waitFor({state:'hidden'})
+    await theme.evaluate(el=>el.remove())
+  }
+  if(scenario==='shared')await checkBoardTheme(a)
   if(scenario==='embedded'){
     assert.deepEqual(descriptors.map(d=>[d.surface,d.id]),[['widget','canvas'],['inline','board']])
     const {details:{pluginInlineView:view}}=await show.execute('test',{})
@@ -259,6 +277,7 @@ for(const scenario of ['zoom','point','comments','shared','revoke','mermaid','em
     assert.equal((await b.locator('.oc-embedded').boundingBox()).height,396)
     assert.equal(await b.locator('.oc-tools').count(),0)
     await a.bringToFront()
+    await checkBoardTheme(a)
     await a.locator('[data-testid="tools.rectangle"]').first().click()
     await a.mouse.move(150,205)
     await a.mouse.down()
@@ -629,7 +648,23 @@ for(const scenario of ['zoom','point','comments','shared','revoke','mermaid','em
   }
   await draw(a,145,145,'r')
   await b.locator('.tl-shape').first().waitFor({timeout:5000})
+  if(scenario==='shared'){
+    const portrait=b.locator('.tl-nametag').filter({hasText:'Participant 2'}).locator('img')
+    await portrait.waitFor({timeout:5000})
+    await portrait.evaluate(img=>img.decode())
+    await b.screenshot({path:'proof/operator-photo.png'})
+    assert.equal(await portrait.getAttribute('src'),'/api/users/2/avatar?v=7')
+    assert.equal(await c.locator('.tl-nametag img').count(),0)
+    await portrait.evaluate(img=>{img.src='data:image/png;base64,AAAA'})
+    await portrait.waitFor({state:'detached',timeout:5000})
+    await b.locator('.tl-nametag').filter({hasText:'Participant 2'}).waitFor({timeout:5000})
+  }
   await draw(b,510,245,'o')
+  if(scenario==='shared'){
+    const plain=a.locator('.tl-nametag').filter({hasText:'Participant 3'})
+    await plain.waitFor({timeout:5000})
+    assert.equal(await plain.locator('img').count(),0)
+  }
   await a.locator('.tl-shape').nth(1).waitFor({timeout:5000})
   assert.equal(await c.locator('.tl-shape').count(),0)
   mkdirSync('proof',{recursive:true})

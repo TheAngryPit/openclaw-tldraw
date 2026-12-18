@@ -20,7 +20,7 @@ In the OpenClaw Control UI, open **Whiteboard → Library → Maré examples** w
 | Tide 01 · Product studio | Compare the thumb controls in the two sketches. Edit the elevation and the playback display. |
 | Tide 01 · Storyboard and UVs | Rearrange the shots or draw over a camera study. The chroma renders are images. The UV diagrams are strokes. |
 | Ten agents · Sailboat and Ten agents · Final mark | Select individual strokes from the recorded collaboration. Opening these boards does not start agents. |
-| At the kitchen table and Number practice | Work on the exercises in two browsers. The family chat and dashboard prompt in the film are a concept. |
+| At the kitchen table and Number practice | Work on the exercises in two browsers with different profiles. Invite your own agent to mark an answer or write the next question. The board does not create accounts or update a dashboard automatically. |
 
 The examples open as editable starting points. The film uses scripted interactions, accelerated drawing and camera cuts. It also shows an inline menu widget. Its gallery counterpart uses native text and shapes so you can change the copy and prices. Colours follow your editor theme. Reference photos, rendered views and printed samples remain image assets. A WebGL preview shows the lamp finish without requiring a 3D editor.
 

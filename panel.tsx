@@ -4,8 +4,8 @@ import {navigationHistory} from './navigation'
 import {mediaStore} from './media-store'
 import {revealThread,getLiveComments,putCommentRecords,CanvasComments,commentTools,commentToolOverrides} from '@tldraw/commenting'
 import '@tldraw/commenting/commenting.css'
-import {useEditor,commentSchemaRecords} from 'tldraw'
-import {Fragment,useMemo} from 'react'
+import {useEditor,commentSchemaRecords,DefaultCursor,useTransform,useSharedSafeId,type TLCursorProps} from 'tldraw'
+import {createContext,Fragment,useContext,useMemo} from 'react'
 import {boardShapes,registerComponent} from './board-components'
 import {Library} from './library'
 import {HostedBoard} from './hosted'
@@ -223,7 +223,36 @@ function Board(props:Props) {
   if (failed) return <div role="alert">Check your access to this conversation and whether the Gateway supports viewers. <button onClick={()=>setFailed(false)}>Try again</button></div>
   return <ConnectedBoard key={boardId} boardId={boardId} choose={choose} {...props} onFailure={setFailed} openHosted={()=>setHosted(true)}/>
 }
-type Participant={id:string,name:string,color:string,readOnly:boolean}
+type Participant={id:string,name:string,color:string,readOnly:boolean,avatarPath?:string,presences?:string[]}
+type Portrait={src:string,userId:string,name:string}
+const Portraits=createContext(new Map<string,Portrait>())
+
+function OperatorCursor(props:TLCursorProps){
+  const editor=useEditor()
+  const portraits=useContext(Portraits)
+  const presence=useValue('cursor identity',()=>editor.getVisibleCollaboratorsOnCurrentPage().find(c=>c.userId===props.userId)?.id,[editor,props.userId])
+  const profile=presence && portraits.get(presence)
+  if(!profile || profile.userId!==props.userId || profile.name!==props.name || props.chatMessage)
+    return <DefaultCursor {...props}/>
+  return <PhotoCursor key={profile.src} {...props} src={profile.src}/>
+}
+
+function PhotoCursor({src,...props}:TLCursorProps & {src:string}){
+  const ref=useRef<HTMLDivElement>(null)
+  const cursorId=useSharedSafeId('cursor')
+  const [failed,setFailed]=useState(false)
+  const {point,zoom,color,name,className}=props
+  useTransform(ref,point?.x,point?.y,1/zoom)
+  if(failed)return <DefaultCursor {...props}/>
+  if(!point)return null
+  return <div ref={ref} className={'tl-collaborators__item '+className}>
+    <svg className="tl-cursor" aria-hidden="true"><use href={'#'+cursorId} color={color}/></svg>
+    <div className="tl-nametag oc-operator-tag" style={{backgroundColor:color,color:'contrast-color('+color+')'}}>
+      <img src={src} alt="" draggable={false} onError={()=>setFailed(true)}/>
+      <span>{name}</span>
+    </div>
+  </div>
+}
 function Participants({members,editor}:{members:Participant[],editor:Editor}){
   const following=useValue('following',()=>editor.getInstanceState().followingUserId,[editor])
   const peers=useValue('available collaborators',()=>new Set(editor.getCollaborators().map(c=>c.userId)),[editor])
@@ -362,7 +391,16 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
       throw error
     }
   }, [sessionKey, host, onFailure,boardId,watchOnly])
-  const components=useMemo(()=>({InFrontOfTheCanvas:()=> <BoardComments viewer={readOnly} host={host} view={view}/>}),[readOnly,host,view])
+  const portraits=useMemo(()=>{
+    const map=new Map<string,Portrait>()
+    for(const member of members){
+      if(!member.avatarPath)continue
+      const src=host.basePath.replace(/\/$/,'')+member.avatarPath
+      for(const id of member.presences??[])map.set(id,{src,userId:createUserId(member.id),name:member.name})
+    }
+    return map
+  },[members,host.basePath])
+  const components=useMemo(()=>({CollaboratorCursor:OperatorCursor,InFrontOfTheCanvas:()=> <BoardComments viewer={readOnly} host={host} view={view}/>}),[readOnly,host,view])
   const store = useSync({ uri, users,records:commentSchemaRecords, onCustomMessageReceived(event){
     if(event.kind==='participants'){setMembers(event.members);return}
     if(event.kind==='activity'){
@@ -374,7 +412,7 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
       void execute(host,editor,view,event.request).catch(()=>onFailure(true))
       return
     }
-    if(event.kind!=="draw" || !Number.isFinite(event.x) || !Number.isFinite(event.y))return
+    if(event.kind!=="draw" || !Number.isFinite(event.x) || !Number.isFinite(event.y) || typeof event.name!=='string' || typeof event.page!=='string')return
     setCursors(prev=>[...prev.filter(c=>c.name!==event.name),event])
     setTimeout(()=>setCursors(prev=>prev.filter(c=>c!==event)),4500)
   }, assets: media.store })
@@ -435,7 +473,7 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
       <div className="oc-presence" role="status">{activity.map(item=>
         <span key={item.job}><AgentAvatar host={host} id={item.name}/>
           {item.name} <small>{item.state}</small></span>)}</div>
-      <Tldraw shapeUtils={boardShapes} forceMobile={embedded} components={components} tools={commentTools} overrides={commentToolOverrides} onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></div>
+      <Portraits.Provider value={portraits}><Tldraw shapeUtils={boardShapes} forceMobile={embedded} components={components} tools={commentTools} overrides={commentToolOverrides} onMount={setEditor} store={store} assetUrls={assets} licenseKey={licenseKey} /></Portraits.Provider></div>
   </section>
 }
 

@@ -34,6 +34,8 @@ Restart the **board-lab** Gateway and open its Control UI. Use the source checko
 
 ## Quick start
 
+The toolbar, menus and buttons follow your Control UI theme, including custom themes. Each person can choose their own theme for the same board. To show your photo beside your cursor in another editor's window, set a profile photo in OpenClaw. If the photo is unavailable, the cursor keeps its name. The demo portraits and accounts stay out of the installation.
+
 1. Open a conversation and click **Whiteboard** beside the attachment button.
 2. Draw a rectangle. Open the same conversation in a second browser with editor access.
 3. Move the rectangle in the second browser. Watch it move in the first, then undo the move.

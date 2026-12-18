@@ -49,9 +49,15 @@
 .oc-board>.oc-tools>button[aria-haspopup=dialog]{margin-inline-start:auto}
 .oc-tools{justify-content:flex-start;padding:3px 6px 5px}
 .oc-board .oc-people summary{font-size:12px}
-.oc-canvas .tlui-layout{font-family:var(--font-body,system-ui)}
-.oc-canvas .tlui-layout .tlui-button{border-radius:var(--radius-sm,6px)}
-.oc-canvas .tlui-layout .tlui-toolbar__inner{border-radius:var(--radius-md,8px);box-shadow:0 0 0 1px var(--line),0 2px 6px #0001}
+.oc-canvas :is(.tlui-layout,.tlui-button,.tlui-popover__content,.tlui-menu){font-family:var(--font-body,system-ui)}
+.oc-canvas .tlui-button,.oc-canvas .tlui-button::after{border-radius:var(--radius-sm,6px)}
+.oc-canvas .tlui-menu-zone{background:var(--surface);box-shadow:var(--tl-shadow-1)}
+.oc-canvas .tlui-button__menu{font-size:13px;font-weight:500;min-height:32px}
+.oc-canvas .tlui-button__menu[data-highlighted]::after{background:var(--bg-hover,var(--tl-color-muted-1));opacity:1}
+.oc-canvas .tlui-button:focus-visible{outline:2px solid var(--accent,Highlight);outline-offset:-3px}
+@media (hover:hover) and (pointer:fine){
+  .oc-canvas .tlui-main-toolbar .tlui-button__tool{width:40px;height:40px}
+}
 @container board (max-width:390px){
   .oc-board>header nav[aria-label="Board actions"]{width:100%;justify-content:space-between}
 }
@@ -63,7 +69,15 @@
   --tl-color-text-1:var(--text,CanvasText);
   --tl-color-text-3:var(--quiet);
   --tl-color-text-disabled:var(--muted,GrayText);
-  --tl-color-low:var(--bg-hover,ButtonFace);
+  --tl-color-low:var(--surface);
+  --tl-radius-2:var(--radius-sm,6px);
+  --tl-radius-3:var(--radius-md,8px);
+  --tl-radius-4:var(--radius-lg,12px);
+  --tl-shadow-1:0 0 0 1px var(--line);
+  --tl-shadow-2:var(--tl-shadow-1),0 2px 6px #0001;
+  --tl-shadow-3:var(--tl-shadow-1),0 6px 20px #0002;
+  --tl-color-muted-1:color-mix(in srgb,var(--text,CanvasText) 10%,transparent);
+  --tl-color-muted-2:color-mix(in srgb,var(--text,CanvasText) 6%,transparent);
   --tl-color-low-border:var(--line);
   --tl-color-panel-contrast:var(--panel-strong,var(--surface));
   --tl-color-panel-overlay:color-mix(in srgb,var(--surface) 88%,transparent);
@@ -155,3 +169,6 @@
 .oc-embedded.oc-widget {height:100%;min-height:320px}
 .oc-jump{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);border:2px solid var(--surface);background:var(--text,CanvasText);color:var(--bg,Canvas);width:28px;height:28px;padding:0 0 0 2px;border-radius:50%;cursor:pointer}
 .oc-jump:hover,.oc-jump:focus-visible{outline:2px solid var(--text,CanvasText);outline-offset:2px}
+.tl-nametag.oc-operator-tag{display:flex;align-items:center;gap:5px;padding:2px 8px 2px 2px;border-radius:14px;max-width:148px;font-weight:600;line-height:16px}
+.oc-operator-tag img{width:20px;height:20px;flex:none;border-radius:50%;object-fit:cover;outline:1px solid #ffffff70;outline-offset:-1px}
+.oc-operator-tag span{overflow:hidden;text-overflow:ellipsis}

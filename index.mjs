@@ -51,7 +51,15 @@ export default {
       for(const view of views.values()){
         if(view.room!==room||!live.has(view.socketId)||view.grant.signal.aborted)continue
         const {id,name,color}=view.person
-        members.set(id+':'+view.readOnly,{id,name,color,readOnly:view.readOnly})
+        const key=id+':'+view.readOnly
+        const member=members.get(key)??{id,name,color,readOnly:view.readOnly}
+        const presenceId=view.avatarPath && room.getSessionSnapshot(view.socketId)?.presenceId
+        if(presenceId){
+          member.avatarPath=view.avatarPath
+          member.presences??=[]
+          member.presences.push(presenceId)
+        }
+        members.set(key,member)
       }
       const message={kind:'participants',members:[...members.values()]}
       for(const id of live)room.sendCustomMessage(id,message)
@@ -228,7 +236,10 @@ export default {
         : client?.usesSharedGatewayAuth ? ['shared',view] : ['connection',view]
       const id=createHash("sha256").update(JSON.stringify([key,identity])).digest("hex").slice(0,20)
       const person={id,name:(profile?.profileId && profile.displayName) || (identity[0]==="shared" ? "Shared access "+id.slice(0,4) : (identity[0]==="connection" ? "Guest " : "Member ")+id.slice(0,4)),color:"#"+id.slice(0,6)}
-      tickets.set(ticket, { scope,board,key, readOnly, grant, cancel, view, profileId:profile?.profileId, sessionKey:access.target.sessionKey,person,participant:id, conn:client?.connId })
+      const avatarPath=profile?.profileId && profile.hasAvatar
+        ? '/api/users/'+encodeURIComponent(profile.profileId)+'/avatar?v='+encodeURIComponent(profile.avatarRevision)
+        : undefined
+      tickets.set(ticket, { avatarPath,scope,board,key, readOnly, grant, cancel, view, profileId:profile?.profileId, sessionKey:access.target.sessionKey,person,participant:id, conn:client?.connId })
       grant.signal.addEventListener('abort', cancel, { once: true })
       const lease=background.get(key)
       const until=!readOnly && lease && lease.conn===client?.connId ? lease.until : 0
@@ -276,7 +287,7 @@ export default {
             client.on('error', () => client.terminate())
             const room=getRoom(key,{scope:entry.scope,board:entry.board})
             const socketId=randomUUID()
-            views.set(view,{scope:entry.scope,board:entry.board,key,readOnly:entry.readOnly,room,grant,conn,socketId,person:entry.person,profileId:entry.profileId,sessionKey:entry.sessionKey,participant:entry.participant,invites:new Map()})
+            views.set(view,{scope:entry.scope,board:entry.board,key,readOnly:entry.readOnly,room,grant,conn,socketId,avatarPath:entry.avatarPath,person:entry.person,profileId:entry.profileId,sessionKey:entry.sessionKey,participant:entry.participant,invites:new Map()})
             room.handleSocketConnect({ sessionId: socketId, socket: client, isReadonly:entry.readOnly, objectAccess:entry.readOnly?'read':'write' })
           })
         } catch { revoke() }
