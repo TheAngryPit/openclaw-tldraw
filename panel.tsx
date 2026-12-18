@@ -5,12 +5,13 @@ import {mediaStore} from './media-store'
 import {revealThread,getLiveComments,putCommentRecords,CanvasComments,commentTools,commentToolOverrides} from '@tldraw/commenting'
 import '@tldraw/commenting/commenting.css'
 import {useEditor,commentSchemaRecords} from 'tldraw'
-import {useMemo} from 'react'
+import {Fragment,useMemo} from 'react'
 import {boardShapes,registerComponent} from './board-components'
 import {Library} from './library'
 import {HostedBoard} from './hosted'
 import {execute,mentions,preservePeerEdits,pointAt,pointedShape} from './editor'
 import {agentColor,Controls,type Drafts,type Cursor} from './controls'
+import {placeBadges} from './badge-layout.mjs'
 import {useValue,atom,createUserId,UserRecordType,type Editor,type TLUser} from 'tldraw'
 import { useState, useCallback, useLayoutEffect, useRef } from 'react'
 import {createPortal} from 'react-dom'
@@ -161,14 +162,42 @@ function PrototypeLinks({editor}:{editor:Editor}){
       }}>▶</button>)}</div>
 }
 
-function AgentPointers({editor,host,cursors}:{editor:Editor,host:ControlUiHost,cursors:Cursor[]}){
-  const positions=useValue('agent pointers',()=>cursors
-    .filter(c=>c.page===editor.getCurrentPageId())
-    .map(c=>({name:c.name,position:editor.pageToViewport(c)})),[editor,cursors])
-  return <div className="oc-pointers" aria-hidden="true">{positions.map(({name,position})=>
-    <span key={name} className="oc-agent" style={{background:agentColor(name),transform:'translate('+position.x+'px,'+position.y+'px)'}}>
-      <AgentAvatar host={host} id={name}/>{name}
-    </span>)}</div>
+function AgentPointers({editor,host,cursors,shelf}:{editor:Editor,host:ControlUiHost,cursors:Cursor[],shelf:HTMLElement|null}){
+  const measure=useMemo(()=>{
+    const context=document.createElement('canvas').getContext('2d')!
+    context.font='600 12px system-ui'
+    return context
+  },[])
+  const layout=useValue('agent pointers',()=>{
+    const bounds=editor.getViewportScreenBounds()
+    const active=cursors.filter(c=>c.page===editor.getCurrentPageId())
+    const points=active.map(c=>({name:c.name,...editor.pageToViewport(c),w:Math.ceil(measure.measureText(c.name).width)+43})).filter(p=>p.x>=0&&p.y>=0&&p.x<=bounds.width&&p.y<=bounds.height)
+    if(!points.length)return {points,boxes:[],docked:active}
+    const obstacles=editor.getCurrentPageShapes().flatMap(shape=>{
+      const b=editor.getShapePageBounds(shape)
+      if(!b||shape.type==='frame')return []
+      const a=editor.pageToViewport({x:b.x,y:b.y}), z=editor.getZoomLevel()
+      return [{x:a.x,y:a.y,w:b.w*z,h:b.h*z}]
+    })
+    const container=editor.getContainer(), toolbar=container.querySelector('.tlui-main-toolbar')
+    if(toolbar){
+      const base=container.getBoundingClientRect(), rect=toolbar.getBoundingClientRect()
+      if(rect.width&&rect.height)obstacles.push({x:rect.left-base.left-8,y:rect.top-base.top-8,w:rect.width+16,h:rect.height+16})
+    }
+    const boxes=placeBadges(points,obstacles,{w:bounds.width,h:bounds.height})
+    const floating=new Set(points.filter((_,i)=>boxes[i]).map(p=>p.name))
+    return {points,boxes,docked:active.filter(c=>!floating.has(c.name))}
+  },[editor,cursors])
+  return <><div className="oc-pointers" aria-hidden="true">{layout.points.map((point,i)=>{
+    const box=layout.boxes[i]
+    return <Fragment key={point.name}><svg style={{position:'absolute',inset:0,width:'100%',height:'100%',overflow:'hidden'}}>{box&&<line x1={point.x} y1={point.y} x2={Math.max(box.x,Math.min(box.x+box.w,point.x))} y2={Math.max(box.y,Math.min(box.y+box.h,point.y))} stroke={agentColor(point.name)} strokeWidth="1.5"/>}<circle data-agent-anchor={point.name} cx={point.x} cy={point.y} r="3" fill={agentColor(point.name)}/></svg>{box&&<span className="oc-agent" style={{width:box.w,background:agentColor(point.name),transform:'translate('+box.x+'px,'+box.y+'px)'}}>
+      <AgentAvatar host={host} id={point.name}/><span className="oc-agent-name">{point.name}</span>
+    </span>}</Fragment>
+  })}</div>{shelf && createPortal(layout.docked.map(point=>{
+    return <span key={point.name} className="oc-agent-shelf-badge" title={point.name} style={{background:agentColor(point.name)}}>
+      <AgentAvatar host={host} id={point.name}/><span className="oc-agent-name">{point.name}</span>
+    </span>
+  }),shelf)}</>
 }
 
 const assets = getAssetUrlsByImport()
@@ -225,6 +254,7 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
   const [until,setUntil]=useState(0)
   const [view,setView]=useState("")
   const [editor,setEditor]=useState<Editor>()
+  const [shelf,setShelf]=useState<HTMLDivElement|null>(null)
   useLayoutEffect(()=>editor && preservePeerEdits(editor),[editor])
   useLayoutEffect(()=>{
     if(!editor||readOnly)return
@@ -383,6 +413,7 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
   return <section className="oc-board" data-chat-autotype-exempt="">
     <header><strong title={title}>{readOnly?'View only':boardId==='main'?'Local board':title}</strong>
       <span role="status" data-live={online}>{online ? 'Gateway live' : store.status === 'loading' ? 'Joining…' : 'Reconnecting…'}</span>
+      <div className="oc-agent-shelf" ref={setShelf} aria-label="Agents on the board"/>
       <nav aria-label="Board actions">{online && editor && members.length>0 && <Participants members={members} editor={editor}/>}{online && editor && <Library key={view} {...{editor,host,sessionKey,view,boardId,readOnly,choose}}/>}
       {editor && online && <button aria-label="Fit board" title="Fit board" onClick={()=>{
         if(embedded)return fitEmbedded(editor)
@@ -400,7 +431,7 @@ function ConnectedBoard({embedded,watchOnly,canGrant=true,comment,resume,boardId
     {editor && online && !readOnly && canGrant && <div className="oc-tools"><Controls key={view} {...{boardId,title,backgroundMode,until,editor,host,sessionKey,view,drafts,agent}}/></div>}
     <div className="oc-canvas">
       {online && editor && <PrototypeLinks editor={editor}/>}
-      {online && editor && <AgentPointers editor={editor} host={host} cursors={cursors}/>}
+      {online && editor && <AgentPointers editor={editor} host={host} cursors={cursors} shelf={shelf}/>}
       <div className="oc-presence" role="status">{activity.map(item=>
         <span key={item.job}><AgentAvatar host={host} id={item.name}/>
           {item.name} <small>{item.state}</small></span>)}</div>

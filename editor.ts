@@ -224,7 +224,8 @@ export async function apply(editor:Editor,name:string,steps:Action[],delegatedBy
         }
         if(a.as)refs.set(a.as,id)
         const box=editor.getShapePageBounds(id)!
-        cursor={x:box.x,y:box.y,page:page()}
+        const last=(op==='draw'||op==='highlight')?a.points?.at(-1):undefined
+        cursor=last?{x:x+last.x,y:y+last.y,page:page()}:{x:box.maxX,y:box.y,page:page()}
         items.push({op,id,as:a.as})
       }
       requireValue(JSON.stringify(items).length<120000,'Request fewer shapes')

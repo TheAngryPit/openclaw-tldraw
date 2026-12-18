@@ -12,7 +12,7 @@ import { TLSocketRoom, SQLiteSyncStorage, NodeSqliteWrapper } from '@tldraw/sync
 import { drawBatch } from './diagram.mjs'
 import plugin from './index.mjs'
 
-for(const scenario of ['point','comments','shared','revoke','mermaid','embedded','components'])test(scenario==='components'?'plugin cards synchronize between editors, viewers and clients without the plugin':scenario==='point'?'Talk reference follows the linked screen only':scenario==='embedded'?'inline board and dashboard honor the host session and viewer rights':scenario==='mermaid'?'Mermaid paste sync, undo and redo':scenario==='revoke'?'revoking one editor keeps two other editors connected':scenario==='comments'?'native comments, mentions and replies survive restart':'two Control UI clients share only the authorized session', async t => {
+for(const scenario of ['zoom','point','comments','shared','revoke','mermaid','embedded','components'])test(scenario==='zoom'?'agent identity survives zoom over full-bleed artwork without moving the canvas':scenario==='components'?'plugin cards synchronize between editors, viewers and clients without the plugin':scenario==='point'?'Talk reference follows the linked screen only':scenario==='embedded'?'inline board and dashboard honor the host session and viewer rights':scenario==='mermaid'?'Mermaid paste sync, undo and redo':scenario==='revoke'?'revoking one editor keeps two other editors connected':scenario==='comments'?'native comments, mentions and replies survive restart':'two Control UI clients share only the authorized session', async t => {
   let service, method, route, tool, invite, board
   const stateDir = mkdtempSync(join(tmpdir(), 'board-test-'))
   const handlers=new Map()
@@ -396,6 +396,35 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
       retain:()=>({signal:access.signal,assertCurrent(){access.signal.throwIfAborted()},release(){}})
     },respond(ok){assert.equal(ok,allowed)}})
     return access
+  }
+  if(scenario==='zoom'){
+    link('Artist',true,'2','full')
+    const draw=actions=>tool(source('Artist')).execute('zoom',{actions})
+    await draw([{op:'geo',geo:'rectangle',x:-1000,y:-800,w:2600,h:2000,text:''}])
+    await b.evaluate(()=>window.embed('inline',{sessionKey:'Second',payload:{boardId:'main'}}))
+    await b.locator('.oc-embedded [data-live=true]').waitFor()
+    for(const page of [a,b]){
+      await page.bringToFront()
+      const canvas=page.locator('.tl-canvas').first()
+      const plan=page.locator('.tl-shape[data-shape-type=geo]').first()
+      await plan.waitFor({state:'attached'})
+      const original=await canvas.boundingBox()
+      await page.mouse.click(220,205)
+      for(const [key,zoom] of page===a?[['=',2],['-',1],['-',0.5]]:[['=',0.1],['=',0.25],['=',0.5],['=',1]]){
+        await page.keyboard.press(key)
+        await page.waitForFunction(width=>Math.abs(document.querySelector('.tl-shape[data-shape-type=geo]').getBoundingClientRect().width-width)<0.1,2600*zoom)
+        await draw([{op:'draw',x:page===a?399:274,y:page===a?210:600,color:'red',points:[{x:0,y:0},{x:13,y:14},{x:26,y:0}]}])
+        await page.locator('[data-agent-anchor="Artist"]').first().waitFor()
+        const badge=page.locator('.oc-agent,.oc-agent-shelf-badge').filter({hasText:'Artist'})
+        await badge.locator('.oc-avatar').waitFor()
+        const box=await badge.boundingBox()
+        const art=await plan.boundingBox()
+        assert.ok(box.x+box.width<=art.x||box.x>=art.x+art.width||box.y+box.height<=Math.max(art.y,original.y)||box.y>=art.y+art.height)
+        assert.deepEqual(await canvas.boundingBox(),original)
+      }
+      await page.locator('.oc-agent-shelf-badge').filter({hasText:'Artist'}).waitFor()
+    }
+    return
   }
   if(scenario==='point'){
     const call=async actions=>JSON.parse((await tool(source('Artist')).execute('voice',{actions})).content[0].text)[0]
@@ -930,15 +959,33 @@ for(const scenario of ['point','comments','shared','revoke','mermaid','embedded'
   assert.equal(await viewer.getByText(/Agents ·/).count(),0)
   await a.locator('.tl-canvas').first().waitFor({timeout:3000})
   link('Guide',true,'2','full')
+  await tool(source('Guide')).execute('draw',{actions:[{op:'text',x:380,y:150,text:'Pointer clearance fixture'}]})
+  await viewer.locator('.tl-shape[data-shape-type="text"]').filter({hasText:'Pointer clearance fixture'}).waitFor()
   for(const x of [180,380]){
     await tool(source('Guide')).execute('point',{actions:[{op:'point',x,y:150}]})
     for(const page of [a,viewer]){
       const marker=page.locator('.oc-agent').filter({hasText:'Guide'})
       await marker.waitFor()
-      if(page===viewer)await page.waitForFunction(x=>Array.from(document.querySelectorAll('.oc-agent')).some(el=>el.textContent.includes('Guide')&&Math.abs(el.getBoundingClientRect().left-el.parentElement.getBoundingClientRect().left-x)<1),x)
+      if(page===viewer)await page.waitForFunction(x=>Array.from(document.querySelectorAll('[data-agent-anchor="Guide"]')).some(el=>Math.abs(Number(el.getAttribute('cx'))-x)<1),x)
     }
   }
+  const badge=await viewer.locator('.oc-agent').filter({hasText:'Guide'}).boundingBox()
+  const artwork=await viewer.locator('.tl-shape[data-shape-type="text"]').filter({hasText:'Pointer clearance fixture'}).boundingBox()
+  assert.ok(badge&&artwork&&(badge.x+badge.width<=artwork.x||artwork.x+artwork.width<=badge.x||badge.y+badge.height<=artwork.y||artwork.y+artwork.height<=badge.y),'Agent badge must not cover the edited text')
   await viewer.screenshot({path:'proof/viewer-pointer.png'})
+  const toolbar=viewer.locator('.tlui-main-toolbar').first()
+  await toolbar.waitFor({state:'visible'})
+  const toolbarBox=await toolbar.boundingBox()
+  const pointerLayer=await viewer.locator('.oc-pointers').filter({has:viewer.locator('[data-agent-anchor="Guide"]')}).boundingBox()
+  assert.ok(toolbarBox&&pointerLayer)
+  const toolbarPoint={x:toolbarBox.x+toolbarBox.width/2-pointerLayer.x,y:toolbarBox.y-pointerLayer.y-4}
+  await tool(source('Guide')).execute('point',{actions:[{op:'point',...toolbarPoint}]})
+  await viewer.waitForFunction(({x,y})=>Array.from(document.querySelectorAll('[data-agent-anchor="Guide"]')).some(el=>Math.abs(Number(el.getAttribute('cx'))-x)<1&&Math.abs(Number(el.getAttribute('cy'))-y)<1),toolbarPoint)
+  const toolbarBadge=viewer.locator('.oc-agent').filter({hasText:'Guide'})
+  await toolbarBadge.waitFor({state:'visible'})
+  const nearToolbar=await toolbarBadge.boundingBox()
+  assert.ok(nearToolbar&&(nearToolbar.x+nearToolbar.width<=toolbarBox.x||toolbarBox.x+toolbarBox.width<=nearToolbar.x||nearToolbar.y+nearToolbar.height<=toolbarBox.y||toolbarBox.y+toolbarBox.height<=nearToolbar.y),'Agent badge must clear the visible toolbar')
+  await viewer.screenshot({path:'proof/viewer-pointer-toolbar.png'})
   link('Guide',false,'2','full')
   await assert.rejects(add('Guide'))
   await viewer.locator('.oc-agent').filter({hasText:'Guide'}).waitFor({state:'detached'})

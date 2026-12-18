@@ -14,7 +14,7 @@
   "main": "index.mjs",
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node --test access.test.mjs test.mjs toolkit.test.mjs examples/mare/mare.test.mjs"
+    "test": "npm run build && node --test badge-layout.test.mjs access.test.mjs test.mjs toolkit.test.mjs examples/mare/mare.test.mjs"
   },
   "keywords": [],
   "type": "module",
